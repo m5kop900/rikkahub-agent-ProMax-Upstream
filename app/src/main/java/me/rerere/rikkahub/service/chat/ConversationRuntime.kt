@@ -1598,7 +1598,7 @@ class ConversationRuntime(
             .joinToString("\n") { it.text }
             .trim()
         if (text.isEmpty()) {
-            return SubmitResult.Rejected("只有附件的消息不能转成引导，请继续排队或选择打断")
+            return SubmitResult.Rejected("Messages with only attachments can't become guidance. Queue it or choose to interrupt.")
         }
 
         val steerCommand = SteerCommand(

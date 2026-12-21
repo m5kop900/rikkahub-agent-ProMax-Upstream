@@ -98,7 +98,7 @@ class PetDialogueGenerator(
         }
         val provider = providerManager.getProviderByType(providerSetting)
         val historyText = history.takeLast(MAX_PET_DIALOGUE_ROUNDS).joinToString("\n") { turn ->
-            "用户：${turn.userInput}\n桌宠：${turn.assistantText.orEmpty()}"
+            "User: ${turn.userInput}\nPet: ${turn.assistantText.orEmpty()}"
         }
         val messages = listOf(
             UIMessage.system(buildPetSystemPrompt(persona, handoffMode)),
@@ -169,7 +169,7 @@ class PetDialogueGenerator(
         人物设定（仅作角色表达）：
         ${persona.personaPrompt}
 
-        仅输出 JSON：{"text":"不超过96个Unicode字符且不能为空","action":"白名单动作","handoff":{"needed":false,"title":"","request":""}}
+        仅输出 JSON：{"text":"Must not be empty and at most 96 Unicode characters","action":"Allowlisted action","handoff":{"needed":false,"title":"","request":""}}
         action 只能是：${PetAction.entries.joinToString { it.name }}。
         每次触摸或文字都必须给出一句简短回应。用户明确要求查询、修改、提醒或完成事情时，handoff.needed 必须为 true，title 和 request 必须完整；你只生成安全任务草稿，不声称已经执行。当前转交模式：${mode.name}。
         不复述密码、令牌、验证码、路径、通知正文或其他敏感原文。
@@ -204,7 +204,7 @@ internal fun buildPetGenerationSuccess(
         null
     }
     val text = PetBubbleSanitizer.sanitize(parsed.text).ifBlank {
-        if (handoff != null) "我把这件事整理好啦，可以交给第二用户处理。" else "我在呢。"
+        if (handoff != null) "I've organized this and it's ready to hand to Second User." else "I'm right here."
     }
     val visualHint = runCatching { PetVisualHint.valueOf(parsed.visualHint.uppercase()) }
         .getOrDefault(PetVisualHint.NEUTRAL)
@@ -316,13 +316,13 @@ internal fun extractFirstJsonObject(raw: String): String? {
 
 internal fun petGenerationErrorMessage(code: String): String = when (code) {
     "pet_provider_unavailable" -> "Fast Model 不可用，且第二用户主模型无法回退"
-    "pet_model_missing" -> "未找到可用的 Fast Model"
-    "pet_provider_missing", "pet_provider_disabled" -> "Fast Model 的服务商不可用"
-    "pet_generation_timeout" -> "桌宠回应超时，请重试"
-    "pet_empty_response" -> "模型返回了空回应，请重试"
-    "pet_response_invalid" -> "模型回应格式无效，请重试"
-    "pet_input_too_long" -> "输入内容过长"
-    else -> "桌宠模型调用失败，请检查 Fast Model 与服务商"
+    "pet_model_missing" -> "No usable Fast Model found"
+    "pet_provider_missing", "pet_provider_disabled" -> "The Fast Model's provider is unavailable"
+    "pet_generation_timeout" -> "Pet reply timed out, please try again"
+    "pet_empty_response" -> "The model returned an empty reply, please try again"
+    "pet_response_invalid" -> "The model reply format is invalid, please try again"
+    "pet_input_too_long" -> "Input is too long"
+    else -> "Pet model call failed. Check the Fast Model and its provider"
 }
 
 data class PetDialogueTurnEntityView(
@@ -344,11 +344,11 @@ object PetBubbleSanitizer {
 
     private fun redact(text: String): String = text
         .replace(controls, "")
-        .replace(urlQuery, "[链接已隐藏]")
-        .replace(windowsPath, "[路径已隐藏]")
-        .replace(unixPath, "[路径已隐藏]")
-        .replace(jwt, "[凭据已隐藏]")
-        .replace(secretLabel, "[凭据已隐藏]")
+        .replace(urlQuery, "[Link hidden]")
+        .replace(windowsPath, "[Path hidden]")
+        .replace(unixPath, "[Path hidden]")
+        .replace(jwt, "[Credentials hidden]")
+        .replace(secretLabel, "[Credentials hidden]")
 
     private fun truncateCodePoints(text: String, max: Int): String {
         if (text.codePointCount(0, text.length) <= max) return text

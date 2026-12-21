@@ -76,7 +76,7 @@ fun TTSProviderConfigure(
                             TTSProviderSetting.MiMo::class -> "MiMo"
                             TTSProviderSetting.ElevenLabs::class -> "ElevenLabs"
                             TTSProviderSetting.FishAudio::class -> "Fish Audio"
-                            TTSProviderSetting.Volcengine::class -> "火山引擎"
+                            TTSProviderSetting.Volcengine::class -> "Volcano Engine"
                             TTSProviderSetting.Step::class -> "Step"
                             TTSProviderSetting.DeepSeek::class -> "DeepSeek"
                             else -> providerClass.simpleName ?: "Unknown"
@@ -489,10 +489,10 @@ private fun CardGroupScope.miMoTTSItems(
     // Voice
     val voices = listOf(
         "mimo_default",
-        "冰糖",
-        "茉莉",
-        "苏打",
-        "白桦",
+        "Rock Sugar",
+        "Jasmine",
+        "Soda",
+        "White Birch",
         "Mia",
         "Chloe",
         "Milo",

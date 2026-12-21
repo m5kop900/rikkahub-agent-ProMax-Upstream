@@ -731,9 +731,9 @@ private fun MessagePartsBlock(
                                 is UIMessageAnnotation.Steering -> {
                                     Text(
                                         text = if (annotation.persistent) {
-                                            "以后也记着"
+                                            "Remember this going forward"
                                         } else {
-                                            "只在这次任务里参考"
+                                            "Only use this for this task"
                                         }
                                     )
                                 }
@@ -776,7 +776,7 @@ private fun MessagePartsBlock(
             ) {
                 Text(
                     if (referenceAnnotations.any { it is UIMessageAnnotation.Steering }) {
-                        "任务补充说明"
+                        "Task notes"
                     } else if (referenceAnnotations.any { it is UIMessageAnnotation.SecondUser }) {
                         stringResource(R.string.second_user_message_button)
                     } else {

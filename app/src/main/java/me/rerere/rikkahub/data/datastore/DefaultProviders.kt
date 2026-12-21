@@ -149,19 +149,19 @@ val DEFAULT_PROVIDERS = listOf(
                     appendLine()
                     withLink(LinkAnnotation.Url("https://go.apimart.ai/gh-rikkahub")) {
                         withStyle(SpanStyle(MaterialTheme.colorScheme.primary)) {
-                            append("通过此注册链接注册即可开用")
+                            append("Sign up through this referral link to start")
                         }
                     }
                 }
             )
         },
         shortDescription = {
-            Text("AI 图片/视频生成，GPT-Image-2 低至 $0.006/张")
+            Text("AI image/video generation, GPT-Image-2 from $0.006 per image")
         },
     ),
     ProviderSetting.OpenAI(
         id = Uuid.parse("56a94d29-c88b-41c5-8e09-38a7612d6cf8"),
-        name = "硅基流动",
+        name = "SiliconFlow",
         baseUrl = "https://api.siliconflow.cn/v1",
         apiKey = "",
         enabled = false,
@@ -190,7 +190,7 @@ val DEFAULT_PROVIDERS = listOf(
     ),
     ProviderSetting.OpenAI(
         id = Uuid.parse("d6c4d8c6-3f62-4ca9-a6f3-7ade6b15ecc3"),
-        name = "月之暗面",
+        name = "Moonshot AI",
         baseUrl = "https://api.moonshot.cn/v1",
         apiKey = "",
         enabled = true,
@@ -229,7 +229,7 @@ val DEFAULT_PROVIDERS = listOf(
     ),
     ProviderSetting.OpenAI(
         id = Uuid.parse("f76cae46-069a-4334-ab8e-224e4979e58c"),
-        name = "阿里云百炼",
+        name = "Alibaba Cloud Bailian",
         baseUrl = "https://dashscope.aliyuncs.com/compatible-mode/v1",
         apiKey = "",
         enabled = true,
@@ -237,7 +237,7 @@ val DEFAULT_PROVIDERS = listOf(
     ),
     ProviderSetting.OpenAI(
         id = Uuid.parse("3dfd6f9b-f9d9-417f-80c1-ff8d77184191"),
-        name = "火山引擎",
+        name = "Volcano Engine",
         baseUrl = "https://ark.cn-beijing.volces.com/api/v3",
         apiKey = "",
         enabled = true,
@@ -245,7 +245,7 @@ val DEFAULT_PROVIDERS = listOf(
     ),
     ProviderSetting.OpenAI(
         id = Uuid.parse("3bc40dc1-b11a-46fa-863b-6306971223be"),
-        name = "智谱AI开放平台",
+        name = "Zhipu AI Open Platform",
         baseUrl = "https://open.bigmodel.cn/api/paas/v4",
         apiKey = "",
         enabled = true,
@@ -253,7 +253,7 @@ val DEFAULT_PROVIDERS = listOf(
     ),
     ProviderSetting.OpenAI(
         id = Uuid.parse("f4f8870e-82d3-495b-9b64-d58e508b3b2c"),
-        name = "阶跃星辰",
+        name = "StepFun",
         baseUrl = "https://api.stepfun.com/v1",
         apiKey = "",
         enabled = true,
@@ -281,7 +281,7 @@ val DEFAULT_PROVIDERS = listOf(
     ),
     ProviderSetting.OpenAI(
         id = Uuid.parse("ef5d149b-8e34-404b-818c-6ec242e5c3c5"),
-        name = "腾讯Hunyuan",
+        name = "Tencent Hunyuan",
         baseUrl = "https://tokenhub.tencentmaas.com/v1",
         apiKey = "",
         enabled = true,
@@ -312,13 +312,13 @@ val DEFAULT_PROVIDERS = listOf(
                     appendLine()
                     withLink(LinkAnnotation.Url("https://api.muteki.site/register?aff=Rikkahub&promo=Rikkahub")) {
                         withStyle(SpanStyle(MaterialTheme.colorScheme.primary)) {
-                            append("新用户注册送 2 刀")
+                            append("New users get $2 in credit on sign-up")
                         }
                     }
                     appendLine()
                     withLink(LinkAnnotation.Url("https://images-2.muteki.site")) {
                         withStyle(SpanStyle(MaterialTheme.colorScheme.primary)) {
-                            append("生图工作台🖼️")
+                            append("Image generation workspace🖼️")
                         }
                     }
                 }
@@ -336,9 +336,9 @@ val DEFAULT_PROVIDERS = listOf(
         description = {
             Text(
                 text = buildAnnotatedString {
-                    append("主要为 RP 玩家服务的站点")
+                    append("Site serving mainly RP players")
                     appendLine()
-                    append("官网：")
+                    append("Website:")
                     withLink(LinkAnnotation.Url("https://sta1n.ai")) {
                         withStyle(SpanStyle(MaterialTheme.colorScheme.primary)) {
                             append("https://sta1n.ai")
@@ -348,7 +348,7 @@ val DEFAULT_PROVIDERS = listOf(
             )
         },
         shortDescription = {
-            Text("主要为 RP 玩家服务的站点")
+            Text("Site serving mainly RP players")
         },
     ),
     ProviderSetting.OpenAI(
@@ -363,7 +363,7 @@ val DEFAULT_PROVIDERS = listOf(
                 text = buildAnnotatedString {
                     append("主打 DeepSeek 系列（v3.2 满血版；v4pro、4.1、1017 全天谷价），为角色扮演与长剧情打造")
                     appendLine()
-                    append("官网：")
+                    append("Website:")
                     withLink(LinkAnnotation.Url("https://wen.ygxnhzy.cn")) {
                         withStyle(SpanStyle(MaterialTheme.colorScheme.primary)) {
                             append("https://wen.ygxnhzy.cn")
@@ -373,7 +373,7 @@ val DEFAULT_PROVIDERS = listOf(
             )
         },
         shortDescription = {
-            Text("主打 DeepSeek 系列，为角色扮演与长剧情打造")
+            Text("Focused on the DeepSeek series, built for roleplay and long stories")
         },
     ),
     ProviderSetting.OpenAI(
@@ -386,16 +386,16 @@ val DEFAULT_PROVIDERS = listOf(
         description = {
             Text(
                 text = buildAnnotatedString {
-                    append("钠API（naapi.cc）是 OpenAI 兼容的 LLM 网关，以优惠价格提供 OpenAI、Anthropic、Google 等 300+ 模型访问")
+                    append("Naapi (naapi.cc) is an OpenAI-compatible LLM gateway giving discounted access to 300+ models from OpenAI, Anthropic, Google and more")
                     appendLine()
-                    append("官网：")
+                    append("Website:")
                     withLink(LinkAnnotation.Url("https://naapi.cc/register?aff=rikkahub")) {
                         withStyle(SpanStyle(MaterialTheme.colorScheme.primary)) {
                             append("https://naapi.cc")
                         }
                     }
                     appendLine()
-                    append("充值：")
+                    append("Top up:")
                     withLink(LinkAnnotation.Url("https://naapi.cc/console/topup")) {
                         withStyle(SpanStyle(MaterialTheme.colorScheme.primary)) {
                             append("https://naapi.cc/console/topup")
@@ -405,7 +405,7 @@ val DEFAULT_PROVIDERS = listOf(
             )
         },
         shortDescription = {
-            Text("OpenAI 兼容网关，优惠价提供 300+ 模型")
+            Text("OpenAI-compatible gateway, 300+ models at discounted prices")
         },
     ),
     ProviderSetting.OpenAI(
@@ -423,13 +423,13 @@ val DEFAULT_PROVIDERS = listOf(
                     appendLine()
                     withLink(LinkAnnotation.Url("https://go.toter.me/buy?from=rikkahub")) {
                         withStyle(SpanStyle(MaterialTheme.colorScheme.primary)) {
-                            append("开通包月无限卡")
+                            append("Get the unlimited monthly plan")
                         }
                     }
                     appendLine()
                     withLink(LinkAnnotation.Url("https://go.toter.me/rikkahub?from=rikkahub")) {
                         withStyle(SpanStyle(MaterialTheme.colorScheme.primary)) {
-                            append("官网 / 免费领额度")
+                            append("Website / Claim free credit")
                         }
                     }
                 }
@@ -441,7 +441,7 @@ val DEFAULT_PROVIDERS = listOf(
     ),
     ProviderSetting.OpenAI(
         id = Uuid.parse("12570f38-c170-4ef6-b92c-d02f5646902a"),
-        name = "砂糖酒馆",
+        name = "Sugar Tavern",
         baseUrl = "https://ai.ota1245.top/v1",
         apiKey = "",
         enabled = true,
@@ -453,7 +453,7 @@ val DEFAULT_PROVIDERS = listOf(
                         "主营角色聊天，按次收费，价格透明。提供 Gemini、Claude、DeepSeek 等主流文本模型，以及 NAI 生图和视频模型。注重隐私，无数据倒卖，无模型掺水，充值额度 1:1。"
                     )
                     appendLine()
-                    append("注册：")
+                    append("Sign up:")
                     withLink(LinkAnnotation.Url("https://ai.ota1245.top/sign-up?aff=ESIF")) {
                         withStyle(SpanStyle(MaterialTheme.colorScheme.primary)) {
                             append("https://ai.ota1245.top")

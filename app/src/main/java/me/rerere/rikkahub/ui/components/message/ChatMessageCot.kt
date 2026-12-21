@@ -65,9 +65,9 @@ sealed interface ThinkingStep {
 /**
  * 文本样式下思考链折叠后的一行摘要。
  *
- * 生成中显示正在进行的步骤，带加载动画：思考时显示思考标题和实时计时（没有标题时为"思考了 N 秒"），
+ * 生成中显示正在进行的步骤，带加载动画：思考时显示思考标题和实时计时（没有标题时为"Thought for N seconds"），
  * 运行工具时显示工具标题；
- * 否则汇总思考时长和工具调用次数，例如"思考了 5.2 秒 · 调用了 3 个工具"。
+ * 否则汇总思考时长和工具调用次数，例如"Thought for 5.2 seconds · Used 3 tools"。
  */
 @Composable
 fun ThinkingStepsSummary(
@@ -132,7 +132,7 @@ private fun SummaryText(text: String, loading: Boolean) {
     )
 }
 
-/** 正在思考：有思考标题时显示"标题 3.2s"，否则显示"思考了 3.2 秒"，计时实时刷新 */
+/** 正在思考：有思考标题时显示"标题 3.2s"，否则显示"Thought for 3.2 seconds"，计时实时刷新 */
 @Composable
 private fun ActiveReasoningSummary(
     reasoning: UIMessagePart.Reasoning,

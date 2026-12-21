@@ -73,7 +73,7 @@ fun PetSettingsDialog(
 
     fun importPackage(uri: Uri, replace: Boolean) {
         scope.launch {
-            status = "正在验证资源包…"
+            status = "Verifying resource package..."
             val result = runCatching {
                 context.contentResolver.openInputStream(uri).use { input ->
                     requireNotNull(input)
@@ -87,14 +87,14 @@ fun PetSettingsDialog(
                 draft = draft.copy(petPackageId = installed.manifest.id)
                 forceRendererReload = forceRendererReload || replace
                 refreshInstalledPets()
-                status = "已导入 ${installed.manifest.displayName}"
+                status = "Imported ${installed.manifest.displayName}"
                 replacementUri = null
             }.onFailure { error ->
                 if (error is PetPackageException && error.code == "pet_id_exists" && !replace) {
                     replacementUri = uri
-                    status = "同 ID 桌宠已存在，是否替换？"
+                    status = "A pet with the same ID already exists. Replace it?"
                 } else {
-                    status = (error as? PetPackageException)?.code ?: "导入失败"
+                    status = (error as? PetPackageException)?.code ?: "Import failed"
                 }
             }
         }
@@ -106,14 +106,14 @@ fun PetSettingsDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("第二用户桌宠") },
+        title = { Text("Second User's desktop pet") },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (draft.privilegedConversationId == null) {
-                    Text("必须先为这个助手配置固定的第二用户会话。", color = MaterialTheme.colorScheme.error)
+                    Text("You must first set up a fixed Second User session for this assistant.", color = MaterialTheme.colorScheme.error)
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -121,8 +121,8 @@ fun PetSettingsDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Column {
-                        Text("启用桌宠")
-                        Text("锁屏和熄屏时自动隐藏", style = MaterialTheme.typography.bodySmall)
+                        Text("Enable desktop pet")
+                        Text("Hide automatically when locked or screen off", style = MaterialTheme.typography.bodySmall)
                     }
                     Switch(
                         checked = draft.petEnabled,
@@ -130,13 +130,13 @@ fun PetSettingsDialog(
                         onCheckedChange = { draft = draft.copy(petEnabled = it) },
                     )
                 }
-                Text("桌宠角色", style = MaterialTheme.typography.labelLarge)
+                Text("Pet character", style = MaterialTheme.typography.labelLarge)
                 if (installedPets.isNotEmpty()) {
                     val selectedManifest = installedPets.firstOrNull { manifest ->
                         manifest.id == draft.petPackageId
                     } ?: CodexPetManifest(
                         id = draft.petPackageId.orEmpty(),
-                        displayName = draft.petPackageId ?: "请选择桌宠",
+                        displayName = draft.petPackageId ?: "Please choose a pet",
                     )
                     Select(
                         options = installedPets,
@@ -145,29 +145,29 @@ fun PetSettingsDialog(
                             if (draft.petPackageId != manifest.id) {
                                 draft = draft.copy(petPackageId = manifest.id)
                                 forceRendererReload = true
-                                status = "已选择 ${manifest.displayName}，保存后立即切换"
+                                status = "Selected ${manifest.displayName}; it switches as soon as you save"
                             }
                         },
                         modifier = Modifier.fillMaxWidth(),
                         optionToString = { manifest -> manifest.displayName },
                     )
                     Text(
-                        "点击当前角色可查看其余 ${installedPets.size} 个已安装桌宠",
+                        "Tap the current character to see the other ${installedPets.size} installed pets",
                         style = MaterialTheme.typography.bodySmall,
                     )
                 } else {
-                    Text("尚未安装桌宠资源", style = MaterialTheme.typography.bodySmall)
+                    Text("No pet resources installed yet", style = MaterialTheme.typography.bodySmall)
                 }
                 Button(
                     onClick = {
                         picker.launch(arrayOf("application/zip", "application/octet-stream"))
                     },
                 ) {
-                    Text("导入新的 .codex-pet.zip")
+                    Text("Import a new .codex-pet.zip")
                 }
                 if (draft.petPackageId != null) {
                     TextButton(onClick = { showProfileEditor = true }) {
-                        Text("编辑安全视觉动作")
+                        Text("Edit safe visual actions")
                     }
                 }
                 Text("桌宠大小 ${(draft.petScale.coerceIn(0.05f, 2.0f) * 100).roundToInt()}%")
@@ -177,7 +177,7 @@ fun PetSettingsDialog(
                     valueRange = 0.05f..2.0f,
                     steps = 38,
                 )
-                Text("超出屏幕可用范围时会等比例缩小", style = MaterialTheme.typography.bodySmall)
+                Text("Scales down proportionally when it exceeds the usable screen area", style = MaterialTheme.typography.bodySmall)
                 Text("动画速度 ${draft.petAnimationFps.coerceIn(4, 12)} 帧/秒")
                 Slider(
                     value = draft.petAnimationFps.coerceIn(4, 12).toFloat(),
@@ -191,8 +191,8 @@ fun PetSettingsDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Column {
-                        Text("空闲动作池")
-                        Text("默认关闭；仅在亮屏、真正空闲且非省电/低电量时随机播放", style = MaterialTheme.typography.bodySmall)
+                        Text("Idle action pool")
+                        Text("Off by default; plays randomly only when the screen is on, truly idle, and not in power saving or low battery", style = MaterialTheme.typography.bodySmall)
                     }
                     Switch(
                         checked = draft.petIdlePoolEnabled,
@@ -203,7 +203,7 @@ fun PetSettingsDialog(
                     value = draft.petSupplement.orEmpty(),
                     onValueChange = { draft = draft.copy(petSupplement = it.take(2_000)) },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("桌宠补充人物设定") },
+                    label = { Text("Extra character notes for the pet") },
                     maxLines = 4,
                 )
                 Text("触摸区域校准：头部 ${(draft.petHeadBoundary * 100).toInt()}%")
@@ -217,18 +217,18 @@ fun PetSettingsDialog(
                     },
                     valueRange = 0.15f..0.55f,
                 )
-                Text("身体结束 ${(draft.petBodyBoundary * 100).toInt()}%，以下为脚部")
+                Text("Body ends at ${(draft.petBodyBoundary * 100).toInt()}%; below is the feet")
                 Slider(
                     value = draft.petBodyBoundary,
                     onValueChange = { draft = draft.copy(petBodyBoundary = it) },
                     valueRange = (draft.petHeadBoundary + 0.1f)..0.95f,
                 )
-                Text("转交模式", style = MaterialTheme.typography.labelLarge)
+                Text("Handoff mode", style = MaterialTheme.typography.labelLarge)
                 PetHandoffMode.entries.forEach { mode ->
                     val label = when (mode) {
-                        PetHandoffMode.CONFIRM -> "转交前确认（默认）"
-                        PetHandoffMode.AUTO -> "自动低优先级转交（每30分钟最多一次，所有工具重新审批）"
-                        PetHandoffMode.SUGGEST_ONLY -> "仅提示、不转交"
+                        PetHandoffMode.CONFIRM -> "Confirm before handoff (default)"
+                        PetHandoffMode.AUTO -> "Automatic low-priority handoff (at most once every 30 minutes; all tools need re-approval)"
+                        PetHandoffMode.SUGGEST_ONLY -> "Only notify, don't hand off"
                     }
                     TextButton(onClick = { draft = draft.copy(petHandoffMode = mode.name) }) {
                         Text((if (draft.petHandoffMode == mode.name) "● " else "○ ") + label)
@@ -239,7 +239,7 @@ fun PetSettingsDialog(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text("开机后尝试恢复（默认关闭）")
+                    Text("Try to restore after boot (off by default)")
                     Switch(
                         checked = draft.petBootRestoreEnabled,
                         onCheckedChange = { draft = draft.copy(petBootRestoreEnabled = it) },
@@ -250,13 +250,13 @@ fun PetSettingsDialog(
                         context.startActivity(
                             Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")),
                         )
-                    }) { Text("授予悬浮窗权限") }
+                    }) { Text("Grant overlay permission") }
                 }
                 status?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                 replacementUri?.let { uri ->
                     Row {
-                        TextButton(onClick = { importPackage(uri, true) }) { Text("确认替换") }
-                        TextButton(onClick = { replacementUri = null; status = null }) { Text("取消") }
+                        TextButton(onClick = { importPackage(uri, true) }) { Text("Confirm replace") }
+                        TextButton(onClick = { replacementUri = null; status = null }) { Text("Cancel") }
                     }
                 }
             }
@@ -280,9 +280,9 @@ fun PetSettingsDialog(
                     }
                 }
                 onDismiss()
-            }) { Text("保存") }
+            }) { Text("Save") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
     draft.petPackageId?.takeIf { showProfileEditor }?.let { packageId ->
         PetVisualProfileEditorDialog(

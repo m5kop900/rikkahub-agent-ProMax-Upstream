@@ -49,11 +49,11 @@ object ToolFastLaneBundles {
         val normalized = userText.lowercase()
         return when {
             normalized.containsAny(
-                "手机状态", "状态总结", "状态全览", "设备状态", "phone status", "device status",
+                "Phone status", "Status summary", "Full status overview", "Device status", "phone status", "device status",
             ) -> PHONE_STATUS_FULL
 
             normalized.containsAny(
-                "voice-clone", "voice clone", "音色克隆", "克隆声音", "情感tts", "emotiontts",
+                "voice-clone", "voice clone", "Voice cloning", "Clone voice", "Emotional TTS", "emotiontts",
             ) -> VOICE_CLONE
 
             else -> null
@@ -99,29 +99,29 @@ object ToolShortcutRelevance {
         val exact = terms.count { term -> searchable.contains(term) }
         val categoryBoost = when {
             shortcut.categoryPath.contains("Command line", ignoreCase = true) &&
-                terms.any { it in setOf("shell", "终端", "命令", "linux", "termux", "ssh") } -> 6
+                terms.any { it in setOf("shell", "Terminal", "Command", "linux", "termux", "ssh") } -> 6
             shortcut.categoryPath.contains("Files", ignoreCase = true) &&
-                terms.any { it in setOf("file", "文件", "写入", "删除", "保存") } -> 6
+                terms.any { it in setOf("file", "File", "Write", "Delete", "Save") } -> 6
             shortcut.categoryPath.contains("Media", ignoreCase = true) &&
-                terms.any { it in setOf("tts", "语音", "音频", "朗读", "播放") } -> 6
+                terms.any { it in setOf("tts", "Voice", "Audio", "Read aloud", "Play") } -> 6
             else -> 0
         }
         return exact * 10 + categoryBoost + shortcut.useCount.coerceAtMost(5).toInt()
     }
 
     private fun expandedTerms(query: String): Set<String> = buildSet {
-        if (query.contains("写") || query.contains("保存") || query.contains("编辑")) {
+        if (query.contains("Write") || query.contains("Save") || query.contains("Edit")) {
             addAll(listOf("write", "edit", "copy", "file"))
         }
-        if (query.contains("删") || query.contains("清理")) {
+        if (query.contains("Delete") || query.contains("Clean up")) {
             addAll(listOf("delete", "remove", "file"))
         }
-        if (query.contains("终端") || query.contains("命令") || query.contains("shell")) {
+        if (query.contains("Terminal") || query.contains("Command") || query.contains("shell")) {
             addAll(listOf("shell", "workspace", "termux", "linux", "ssh"))
         }
-        if (query.contains("语音") || query.contains("朗读") || query.contains("播放")) {
+        if (query.contains("Voice") || query.contains("Read aloud") || query.contains("Play")) {
             addAll(listOf("tts", "audio", "media", "speech"))
         }
-        if (query.contains("文件")) add("file")
+        if (query.contains("File")) add("file")
     }
 }

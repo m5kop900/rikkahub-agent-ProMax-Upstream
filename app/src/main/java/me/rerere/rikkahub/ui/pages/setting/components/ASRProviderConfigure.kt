@@ -537,7 +537,7 @@ private fun CardGroupScope.stepASRItems(
                 onValueChange(setting.copy(hotwords = list))
             },
             modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text("热词1, 热词2, 热词3") }
+            placeholder = { Text("hotword1, hotword2, hotword3") }
         )
     }
 }
@@ -548,7 +548,7 @@ private fun CardGroupScope.deepSeekASRItems(
 ) {
     formItem(
         headlineContent = { Text(stringResource(R.string.setting_asr_configure_api_key)) },
-        supportingContent = { Text("DeepSeek 开放平台的 API Key") }
+        supportingContent = { Text("API key from the DeepSeek open platform") }
     ) {
         OutlinedTextField(
             value = setting.apiKey,
@@ -560,7 +560,7 @@ private fun CardGroupScope.deepSeekASRItems(
 
     formItem(
         headlineContent = { Text(stringResource(R.string.setting_asr_configure_base_url)) },
-        supportingContent = { Text("请求地址为 {Base URL}/v1/tools/asr") }
+        supportingContent = { Text("Request URL is {Base URL}/v1/tools/asr") }
     ) {
         OutlinedTextField(
             value = setting.baseUrl,
@@ -572,7 +572,7 @@ private fun CardGroupScope.deepSeekASRItems(
 
     formItem(
         headlineContent = { Text(stringResource(R.string.setting_asr_configure_sample_rate)) },
-        supportingContent = { Text("录音采样率，16000 Hz 即可满足识别") }
+        supportingContent = { Text("Recording sample rate; 16000 Hz is enough for recognition") }
     ) {
         SelectTextField(
             value = "${setting.sampleRate} Hz",

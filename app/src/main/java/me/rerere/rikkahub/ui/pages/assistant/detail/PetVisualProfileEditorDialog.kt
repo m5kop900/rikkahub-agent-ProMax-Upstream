@@ -71,22 +71,22 @@ fun PetVisualProfileEditorDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("桌宠视觉编排") },
+        title = { Text("Pet visual layout") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                 Text(
                     "这里只能选择本地视觉语义；不会写入 ZIP，也不能指定路径、脚本、网络资源或任意动作 ID。",
                     style = MaterialTheme.typography.bodySmall,
                 )
-                optionRow("摸头动作", headAction) { headAction = it }
-                optionRow("摸身体动作", bodyAction) { bodyAction = it }
-                optionRow("摸脚动作", feetAction) { feetAction = it }
-                optionRow("问候语义", greetingAction) { greetingAction = it }
-                optionRow("说话缺失动作时的回退", speakingFallback) { speakingFallback = it }
+                optionRow("Head-touch action", headAction) { headAction = it }
+                optionRow("Body-touch action", bodyAction) { bodyAction = it }
+                optionRow("Foot-touch action", feetAction) { feetAction = it }
+                optionRow("Greeting semantics", greetingAction) { greetingAction = it }
+                optionRow("Fallback when speech has no matching action", speakingFallback) { speakingFallback = it }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Column {
                         Text("Idle Pool")
-                        Text("仅在真正空闲、亮屏且非省电/低电量时生效", style = MaterialTheme.typography.bodySmall)
+                        Text("Only active when truly idle, screen on, and not in power saving or low battery", style = MaterialTheme.typography.bodySmall)
                     }
                     Switch(checked = idlePoolEnabled, onCheckedChange = { idlePoolEnabled = it })
                 }
@@ -124,12 +124,12 @@ fun PetVisualProfileEditorDialog(
                     result.onSuccess {
                         DesktopPetService.reload(appContext)
                         onDismiss()
-                    }.onFailure { status = "无法保存安全视觉覆盖" }
+                    }.onFailure { status = "Couldn't save the safe visual override" }
                 }
-            }) { Text("保存视觉设置") }
+            }) { Text("Save visual settings") }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("取消") }
+            TextButton(onClick = onDismiss) { Text("Cancel") }
         },
     )
 }
@@ -137,7 +137,7 @@ fun PetVisualProfileEditorDialog(
 private data class SemanticOption(val id: String, val label: String)
 
 private val semanticOptions = listOf(
-    SemanticOption(CorePetActions.WAVE.value, "挥手"),
-    SemanticOption(CorePetActions.JUMP.value, "跳跃"),
-    SemanticOption(CorePetActions.REVIEW.value, "思考"),
+    SemanticOption(CorePetActions.WAVE.value, "Wave"),
+    SemanticOption(CorePetActions.JUMP.value, "Jump"),
+    SemanticOption(CorePetActions.REVIEW.value, "Thinking"),
 )

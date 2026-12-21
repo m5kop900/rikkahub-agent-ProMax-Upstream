@@ -47,7 +47,7 @@ internal class PetDialogueOverlayView(
         typeface = android.graphics.Typeface.DEFAULT_BOLD
     }
     private val subtitle = TextView(context).apply {
-        text = "与第二用户绑定 · 最多 20 轮"
+        text = "Bound to Second User · up to 20 turns"
         textSize = 11f
         setTextColor(MUTED)
     }
@@ -67,15 +67,15 @@ internal class PetDialogueOverlayView(
         setTextColor(MUTED)
         maxLines = 4
     }
-    private val confirmHandoff = actionButton("确认转交", primary = true)
-    private val dismissHandoff = actionButton("拒绝", primary = false)
+    private val confirmHandoff = actionButton("Confirm handoff", primary = true)
+    private val dismissHandoff = actionButton("Decline", primary = false)
     private val handoffDraft = LinearLayout(context).apply {
         orientation = VERTICAL
         setPadding(dp(12), dp(10), dp(12), dp(10))
         background = rounded(INPUT, 18, BORDER)
         visibility = GONE
         addView(TextView(context).apply {
-            text = "待转交草稿"
+            text = "Pending handoff draft"
             textSize = 11f
             setTextColor(ACCENT_TEXT)
         }, matchWrap())
@@ -97,7 +97,7 @@ internal class PetDialogueOverlayView(
         addView(messages, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
     }
     private val input = EditText(context).apply {
-        hint = "和桌宠说两句……"
+        hint = "Say a few words to the pet..."
         textSize = 14f
         minLines = 1
         maxLines = 4
@@ -107,14 +107,14 @@ internal class PetDialogueOverlayView(
         background = rounded(INPUT, 18, BORDER)
         filters = arrayOf(InputFilter.LengthFilter(MAX_PET_INPUT_CODE_POINTS))
     }
-    private val send = actionButton("发送", primary = true)
-    private val handoff = actionButton("交给第二用户", primary = false)
+    private val send = actionButton("Send", primary = true)
+    private val handoff = actionButton("Hand off to Second User", primary = false)
     private val quickActions = LinearLayout(context).apply {
         orientation = VERTICAL
         visibility = GONE
-        addView(quickButton("✨ 今日运势", PetQuickAction.FORTUNE), matchWrap(top = dp(8)))
-        addView(quickButton("☺ 讲个笑话", PetQuickAction.JOKE), matchWrap(top = dp(8)))
-        addView(quickButton("☁ 查天气（交给第二用户）", PetQuickAction.WEATHER), matchWrap(top = dp(8)))
+        addView(quickButton("✨ Today's fortune", PetQuickAction.FORTUNE), matchWrap(top = dp(8)))
+        addView(quickButton("☺ Tell a joke", PetQuickAction.JOKE), matchWrap(top = dp(8)))
+        addView(quickButton("☁ Check weather (hand off to Second User)", PetQuickAction.WEATHER), matchWrap(top = dp(8)))
     }
     private val dialogueActions = LinearLayout(context).apply {
         orientation = HORIZONTAL
@@ -130,7 +130,7 @@ internal class PetDialogueOverlayView(
         background = rounded(SURFACE, 28, BORDER)
 
         val avatar = TextView(context).apply {
-            text = "宠"
+            text = "Pet"
             gravity = Gravity.CENTER
             textSize = 15f
             setTextColor(ACCENT_TEXT)
@@ -174,8 +174,8 @@ internal class PetDialogueOverlayView(
     }
 
     fun showDialogue(name: String) {
-        title.text = name.ifBlank { "桌宠短会话" }
-        subtitle.text = "短会话侧车 · 最多 20 轮"
+        title.text = name.ifBlank { "Pet short session" }
+        subtitle.text = "Short session sidecar · up to 20 turns"
         timeline.visibility = VISIBLE
         input.visibility = VISIBLE
         dialogueActions.visibility = VISIBLE
@@ -187,8 +187,8 @@ internal class PetDialogueOverlayView(
     }
 
     fun showQuickMenu(name: String) {
-        title.text = name.ifBlank { "桌宠快捷指令" }
-        subtitle.text = "选择一个快捷动作"
+        title.text = name.ifBlank { "Pet quick actions" }
+        subtitle.text = "Choose a quick action"
         timeline.visibility = GONE
         input.visibility = GONE
         dialogueActions.visibility = GONE
@@ -198,7 +198,7 @@ internal class PetDialogueOverlayView(
     fun renderTurns(turns: List<PetOverlayTurnUi>) {
         messages.removeAllViews()
         if (turns.isEmpty()) {
-            messages.addView(messageBubble("还没有对白，先说句话吧。", mine = false))
+            messages.addView(messageBubble("No dialogue yet, say something first.", mine = false))
         } else {
             turns.takeLast(20).forEach { turn ->
                 turn.userText?.takeIf { it.isNotBlank() }?.let {
@@ -238,7 +238,7 @@ internal class PetDialogueOverlayView(
         handoff.isEnabled = !sending
         send.alpha = if (sending) 0.55f else 1f
         handoff.alpha = if (sending) 0.55f else 1f
-        send.text = if (sending) "回应中" else "发送"
+        send.text = if (sending) "Responding" else "Send"
     }
 
     fun restoreInput(text: String) {

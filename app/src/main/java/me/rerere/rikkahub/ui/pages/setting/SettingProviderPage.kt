@@ -417,7 +417,7 @@ private fun RecommendProviderItem(
             }
             FilledTonalIconButton(onClick = onAdd, enabled = !added) {
                 if (added) {
-                    Icon(HugeIcons.Tick02, contentDescription = "已添加")
+                    Icon(HugeIcons.Tick02, contentDescription = "Added")
                 } else {
                     Icon(HugeIcons.Add01, contentDescription = stringResource(R.string.setting_provider_page_add))
                 }

@@ -381,10 +381,10 @@ class ToolExperienceRepository(
         json.parseToJsonElement(raw).jsonArray.mapNotNull { it.jsonPrimitive.contentOrNull }
     }.getOrDefault(emptyList())
 
-    private fun defaultTitle(toolName: String): String = "复用 $toolName"
+    private fun defaultTitle(toolName: String): String = "Reuse $toolName"
 
     private fun defaultBody(toolName: String, category: String): String = buildString {
-        append("适用范围：").append(category.take(MAX_CATEGORY_CHARS)).append("。\n")
+        append("Scope:").append(category.take(MAX_CATEGORY_CHARS)).append("。\n")
         append("1. 先在工具目录打开 ").append(toolName).append(" 的当前定义。\n")
         append("2. 确认目录列出的权限、解锁状态和审批条件。\n")
         append("3. 仅按当前 Schema 填写经过用户确认的参数。\n")

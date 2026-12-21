@@ -218,9 +218,9 @@ class PetHandoffCoordinator(
             conversationRepository
                 .getConversationById(Uuid.parse(handoff.privilegedConversationId))
                 ?.let { findPetHandoffAnswer(it, correlation) }
-                ?: "第二用户已完成任务，但没有返回可显示的文字。"
+                ?: "Second User finished the task but returned no text to display."
         } else {
-            "第二用户没有完成这项任务，请打开主会话查看或重试。"
+            "Second User didn't finish this task. Open the main session to check or retry."
         }
         val safeText = PetBubbleSanitizer.sanitizeDraft(text)
         if (dialogueRepository.completeHandoff(requestId, safeText, failed)) {
@@ -229,7 +229,7 @@ class PetHandoffCoordinator(
     }
 
     private fun handoffMessage(request: PetHandoffRequestEntity): String = buildString {
-        append("[桌宠转交任务] ")
+        append("[Pet handoff task] ")
         append(request.title)
         append('\n')
         append(request.request)

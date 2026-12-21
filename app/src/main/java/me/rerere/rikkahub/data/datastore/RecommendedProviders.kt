@@ -27,12 +27,12 @@ val RECOMMENDED_PROVIDERS: List<ProviderSetting> = listOf(
         enabled = true,
         description = {
             FullDescription(
-                text = "主要为 RP 玩家服务的站点",
-                DescriptionLink(prefix = "官网：", text = "https://sta1n.ai", url = "https://sta1n.ai"),
+                text = "Site serving mainly RP players",
+                DescriptionLink(prefix = "Website:", text = "https://sta1n.ai", url = "https://sta1n.ai"),
             )
         },
         shortDescription = {
-            ShortDescription("主要为 RP 玩家服务的站点")
+            ShortDescription("Site serving mainly RP players")
         },
     ),
     ProviderSetting.OpenAI(
@@ -43,21 +43,21 @@ val RECOMMENDED_PROVIDERS: List<ProviderSetting> = listOf(
         enabled = true,
         description = {
             FullDescription(
-                text = "钠API（naapi.cc）是 OpenAI 兼容的 LLM 网关，以优惠价格提供 OpenAI、Anthropic、Google 等 300+ 模型访问",
+                text = "Naapi (naapi.cc) is an OpenAI-compatible LLM gateway giving discounted access to 300+ models from OpenAI, Anthropic, Google and more",
                 DescriptionLink(
-                    prefix = "官网：",
+                    prefix = "Website:",
                     text = "https://naapi.cc",
                     url = "https://naapi.cc/register?aff=rikkahub"
                 ),
                 DescriptionLink(
-                    prefix = "充值：",
+                    prefix = "Top up:",
                     text = "https://naapi.cc/console/topup",
                     url = "https://naapi.cc/console/topup"
                 ),
             )
         },
         shortDescription = {
-            ShortDescription("OpenAI 兼容网关，优惠价提供 300+ 模型")
+            ShortDescription("OpenAI-compatible gateway, 300+ models at discounted prices")
         },
     ),
     ProviderSetting.OpenAI(
@@ -69,11 +69,11 @@ val RECOMMENDED_PROVIDERS: List<ProviderSetting> = listOf(
         description = {
             FullDescription(
                 text = "APIMart 是专注 AI 图片/视频生成的低价 API 平台，GPT-Image-2 低至 $0.006/张，1 美元可出图 160+ 张。图片、视频一套异步 API 通吃，提交任务拿 ID、回调取结果，跑批万张不超时、换模型不改代码。按量付费、无月费。",
-                DescriptionLink(text = "通过此注册链接注册即可开用", url = "https://go.apimart.ai/gh-rikkahub"),
+                DescriptionLink(text = "Sign up through this referral link to start", url = "https://go.apimart.ai/gh-rikkahub"),
             )
         },
         shortDescription = {
-            ShortDescription("AI 图片/视频生成，GPT-Image-2 低至 $0.006/张")
+            ShortDescription("AI image/video generation, GPT-Image-2 from $0.006 per image")
         },
     ),
     ProviderSetting.OpenAI(
@@ -86,10 +86,10 @@ val RECOMMENDED_PROVIDERS: List<ProviderSetting> = listOf(
             FullDescription(
                 text = "MaruCode 是一家偶尔做做慈善的小破站 API，自营号池，主要提供 Codex、Claude Code、GPT Image 等主流模型，支持 Websocket 协议，明码标价(Codex 0.25x, CC 1.5x)，透明汇率(1:1)。",
                 DescriptionLink(
-                    text = "新用户注册送 2 刀",
+                    text = "New users get $2 in credit on sign-up",
                     url = "https://api.muteki.site/register?aff=Rikkahub&promo=Rikkahub"
                 ),
-                DescriptionLink(text = "生图工作台🖼️", url = "https://images-2.muteki.site"),
+                DescriptionLink(text = "Image generation workspace🖼️", url = "https://images-2.muteki.site"),
             )
         },
         shortDescription = {
@@ -107,8 +107,8 @@ val RECOMMENDED_PROVIDERS: List<ProviderSetting> = listOf(
         description = {
             FullDescription(
                 text = "免注册打开直接试聊！支持 Gemini、DeepSeek、Claude、入梦等主力模型，包月不限次数畅聊，注册签到还送免费额度。",
-                DescriptionLink(text = "开通包月无限卡", url = "https://go.toter.me/buy?from=rikkahub"),
-                DescriptionLink(text = "官网 / 免费领额度", url = "https://go.toter.me/rikkahub?from=rikkahub"),
+                DescriptionLink(text = "Get the unlimited monthly plan", url = "https://go.toter.me/buy?from=rikkahub"),
+                DescriptionLink(text = "Website / Claim free credit", url = "https://go.toter.me/rikkahub?from=rikkahub"),
             )
         },
         shortDescription = {
@@ -124,16 +124,16 @@ val RECOMMENDED_PROVIDERS: List<ProviderSetting> = listOf(
         description = {
             FullDescription(
                 text = "主打 DeepSeek 系列（v3.2 满血版；v4pro、4.1、1017 全天谷价），为角色扮演与长剧情打造",
-                DescriptionLink(prefix = "官网：", text = "https://wen.ygxnhzy.cn", url = "https://wen.ygxnhzy.cn"),
+                DescriptionLink(prefix = "Website:", text = "https://wen.ygxnhzy.cn", url = "https://wen.ygxnhzy.cn"),
             )
         },
         shortDescription = {
-            ShortDescription("主打 DeepSeek 系列，为角色扮演与长剧情打造")
+            ShortDescription("Focused on the DeepSeek series, built for roleplay and long stories")
         },
     ),
     ProviderSetting.OpenAI(
         id = Uuid.parse("12570f38-c170-4ef6-b92c-d02f5646902a"),
-        name = "砂糖酒馆",
+        name = "Sugar Tavern",
         baseUrl = "https://ai.ota1245.top/v1",
         apiKey = "",
         enabled = true,
@@ -141,7 +141,7 @@ val RECOMMENDED_PROVIDERS: List<ProviderSetting> = listOf(
             FullDescription(
                 text = "主营角色聊天，按次收费，价格透明。提供 Gemini、Claude、DeepSeek 等主流文本模型，以及 NAI 生图和视频模型。注重隐私，无数据倒卖，无模型掺水，充值额度 1:1。",
                 DescriptionLink(
-                    prefix = "注册：",
+                    prefix = "Sign up:",
                     text = "https://ai.ota1245.top",
                     url = "https://ai.ota1245.top/sign-up?aff=ESIF"
                 ),

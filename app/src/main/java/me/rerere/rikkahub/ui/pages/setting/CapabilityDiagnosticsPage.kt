@@ -119,7 +119,7 @@ fun CapabilityDiagnosticsPage(conversationId: String? = null) {
                 navigationIcon = { BackButton() },
                 actions = {
                     IconButton(onClick = { refreshGeneration++ }) {
-                        Icon(HugeIcons.Refresh, contentDescription = "刷新运行状态")
+                        Icon(HugeIcons.Refresh, contentDescription = "Refresh runtime status")
                     }
                     IconButton(
                         enabled = runtimeSnapshot != null,
@@ -127,7 +127,7 @@ fun CapabilityDiagnosticsPage(conversationId: String? = null) {
                             runtimeSnapshot?.let { shareRuntimeDiagnostics(context, it) }
                         },
                     ) {
-                        Icon(HugeIcons.Share01, contentDescription = "导出脱敏 JSON")
+                        Icon(HugeIcons.Share01, contentDescription = "Export redacted JSON")
                     }
                 },
                 scrollBehavior = scrollBehavior,
@@ -158,7 +158,7 @@ fun CapabilityDiagnosticsPage(conversationId: String? = null) {
                         ),
                     ) {
                         Text(
-                            text = "读取运行状态失败：$runtimeError",
+                            text = "Failed to read runtime status: $runtimeError",
                             modifier = Modifier.padding(12.dp),
                         )
                     }
@@ -453,12 +453,12 @@ private fun RuntimeDiagnosticCard(item: RuntimeDiagnosticItem) {
                 TextButton(
                     onClick = {
                         if (!openRuntimeDiagnosticFix(context, fix)) {
-                            Toast.makeText(context, "对应应用或系统页面不可用", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, "The related app or system page is unavailable", Toast.LENGTH_SHORT).show()
                         }
                     },
                     modifier = Modifier.align(Alignment.End),
                 ) {
-                    Text("打开设置")
+                    Text("Open settings")
                 }
             }
         }
@@ -480,9 +480,9 @@ private fun shareRuntimeDiagnostics(context: Context, snapshot: RuntimeDiagnosti
         putExtra(Intent.EXTRA_TEXT, snapshot.toRedactedJson())
     }
     runCatching {
-        context.startActivity(Intent.createChooser(send, "导出脱敏诊断 JSON"))
+        context.startActivity(Intent.createChooser(send, "Export redacted diagnostics JSON"))
     }.onFailure {
-        Toast.makeText(context, "没有可用的分享目标", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, "No share targets available", Toast.LENGTH_SHORT).show()
     }
 }
 

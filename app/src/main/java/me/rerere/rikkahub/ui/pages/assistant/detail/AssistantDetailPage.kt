@@ -200,15 +200,15 @@ fun AssistantDetailPage(id: String) {
                         supportingContent = {
                             Text(
                                 if (assistant.privilegedConversationId == null) {
-                                    "请先配置第二用户会话"
+                                    "Please set up a Second User session first"
                                 } else if (assistant.petEnabled) {
                                     "已启用 · ${assistant.petPackageId ?: "应用占位图"}"
                                 } else {
-                                    "导入 Codex Pet，并绑定第二用户短会话"
+                                    "Import a Codex Pet and bind it to a short Second User session"
                                 },
                             )
                         },
-                        headlineContent = { Text("第二用户桌宠") },
+                        headlineContent = { Text("Second User's desktop pet") },
                         trailingContent = { Icon(HugeIcons.ArrowRight01, null) },
                     )
                 }

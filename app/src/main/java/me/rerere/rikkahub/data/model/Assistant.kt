@@ -115,7 +115,7 @@ data class Assistant(
     // this on Assistant (DataStore JSON) avoids a Room migration and keeps old settings
     // readable because both fields have defaults.
     val privilegedConversationId: Uuid? = null,
-    val privilegedIdentityName: String = "第二用户",
+    val privilegedIdentityName: String = "Second User",
     /** Local UI confirmation for the selected second-user conversation. Reset on reassignment. */
     val secondUserPolicyConfirmed: Boolean = false,
     /** Explicit opt-in for temporary read-only access to other local conversation histories. */

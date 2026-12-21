@@ -399,7 +399,7 @@ private fun ChatPageContent(
             ChatSendAction.SOFT_STEER -> {
                 if (text.isBlank()) {
                     toaster.show(
-                        "这类补充目前需要包含文字；附件可以选择稍后处理或立即改做。",
+                        "Follow-up notes currently need text; you can handle attachments later or redo them now.",
                         type = ToastType.Warning,
                     )
                     return
@@ -455,13 +455,13 @@ private fun ChatPageContent(
                 Column {
                     val statusText = when (val state = runtimeState) {
                         RuntimeState.Idle -> null
-                        RuntimeState.Hydrating -> "正在准备对话"
-                        RuntimeState.Running -> "正在处理，发来的补充会在下一步看"
-                        RuntimeState.Paused -> "当前任务已暂停"
-                        RuntimeState.WaitingApproval -> "正在等你确认工具操作"
-                        is RuntimeState.Cancelling -> "正在停止当前任务"
-                        is RuntimeState.HydrationFailed -> "对话恢复失败"
-                        is RuntimeState.Fatal -> "这次对话暂时无法继续"
+                        RuntimeState.Hydrating -> "Preparing conversation"
+                        RuntimeState.Running -> "Processing; your follow-up will be considered in the next step"
+                        RuntimeState.Paused -> "Current task paused"
+                        RuntimeState.WaitingApproval -> "Waiting for you to confirm the tool action"
+                        is RuntimeState.Cancelling -> "Stopping current task"
+                        is RuntimeState.HydrationFailed -> "Failed to restore conversation"
+                        is RuntimeState.Fatal -> "This conversation can't continue for now"
                     }
                     val visibleSteering = selectVisibleSteeringEntries(steeringEntries.values)
                     if (visibleSteering.isNotEmpty()) {
@@ -472,7 +472,7 @@ private fun ChatPageContent(
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             Text(
-                                text = "我正在记着",
+                                text = "I'm keeping this in mind",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -480,11 +480,11 @@ private fun ChatPageContent(
                                 val persistent = entry.historyMode == SteeringHistoryMode.PERSISTENT
                                 val stateLabel = when (entry.state) {
                                     me.rerere.rikkahub.data.ai.SteeringState.PENDING,
-                                    me.rerere.rikkahub.data.ai.SteeringState.DELIVERING -> "等我做完这一步就看"
-                                    me.rerere.rikkahub.data.ai.SteeringState.APPLIED -> "已看见，可继续切换是否保留"
-                                    me.rerere.rikkahub.data.ai.SteeringState.FALLBACK_QUEUED -> "没赶上这一步，已经放到下一条"
-                                    me.rerere.rikkahub.data.ai.SteeringState.NOT_APPLIED_RUN_FINISHED -> "这次没来得及用上，请重新发一次"
-                                    me.rerere.rikkahub.data.ai.SteeringState.REJECTED_NOT_STEERABLE -> "这条补充没能接上，请重新发一次"
+                                    me.rerere.rikkahub.data.ai.SteeringState.DELIVERING -> "I'll look at it after this step"
+                                    me.rerere.rikkahub.data.ai.SteeringState.APPLIED -> "Seen. You can keep switching whether to keep it"
+                                    me.rerere.rikkahub.data.ai.SteeringState.FALLBACK_QUEUED -> "Missed this step, so it was moved to the next one"
+                                    me.rerere.rikkahub.data.ai.SteeringState.NOT_APPLIED_RUN_FINISHED -> "Couldn't use it this time, please send again"
+                                    me.rerere.rikkahub.data.ai.SteeringState.REJECTED_NOT_STEERABLE -> "This follow-up couldn't be attached, please send again"
                                 }
                                 Surface(
                                     onClick = { vm.toggleSteeringHistoryMode(entry.commandId) },
@@ -538,16 +538,16 @@ private fun ChatPageContent(
                             ) {
                                 Text(
                                     text = if (queueStatus.paused) {
-                                        "等这件事做完再看 · 已暂停"
+                                        "Will check after this is done · Paused"
                                     } else {
-                                        "等这件事做完再看"
+                                        "Will check after this is done"
                                     },
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                                 if (queueStatus.paused) {
                                     TextButton(onClick = vm::resumeQueue) {
-                                        Text("恢复")
+                                        Text("Restore")
                                     }
                                 }
                             }
@@ -560,11 +560,11 @@ private fun ChatPageContent(
                                     .filterNot { it is UIMessagePart.Text }
                                     .joinToString("、") { part ->
                                         when (part) {
-                                            is UIMessagePart.Image -> "图片"
-                                            is UIMessagePart.Video -> "视频"
-                                            is UIMessagePart.Audio -> "音频"
-                                            is UIMessagePart.Document -> part.fileName.ifBlank { "文件" }
-                                            else -> "附件"
+                                            is UIMessagePart.Image -> "Image"
+                                            is UIMessagePart.Video -> "Video"
+                                            is UIMessagePart.Audio -> "Audio"
+                                            is UIMessagePart.Document -> part.fileName.ifBlank { "File" }
+                                            else -> "Attachment"
                                         }
                                     }
                                 Surface(
@@ -577,7 +577,7 @@ private fun ChatPageContent(
                                         verticalArrangement = Arrangement.spacedBy(4.dp),
                                     ) {
                                         Text(
-                                            text = text.ifBlank { attachmentLabel.ifBlank { "空消息" } },
+                                            text = text.ifBlank { attachmentLabel.ifBlank { "Empty message" } },
                                             maxLines = 2,
                                             overflow = TextOverflow.Ellipsis,
                                             style = MaterialTheme.typography.bodySmall,
@@ -591,7 +591,7 @@ private fun ChatPageContent(
                                             )
                                         }
                                         Text(
-                                            text = "第 ${entry.position} 条",
+                                            text = "Message ${entry.position}",
                                             style = MaterialTheme.typography.labelSmall,
                                         )
                                         Row(
@@ -602,13 +602,13 @@ private fun ChatPageContent(
                                                 enabled = text.isNotBlank(),
                                                 onClick = { vm.promoteQueuedMessage(entry.commandId) },
                                             ) {
-                                                Text("现在提醒它")
+                                                Text("Remind it now")
                                             }
                                             TextButton(onClick = { vm.beginEditQueuedMessage(entry) }) {
-                                                Text("修改")
+                                                Text("Edit")
                                             }
                                             TextButton(onClick = { vm.cancelQueuedMessage(entry.commandId) }) {
-                                                Text("不发了")
+                                                Text("Don't send")
                                             }
                                         }
                                     }
@@ -864,28 +864,28 @@ private fun ChatPageContent(
         if (showSendModeDialog) {
             AlertDialog(
                 onDismissRequest = { showSendModeDialog = false },
-                title = { Text("这条消息怎么处理？") },
+                title = { Text("How should this message be handled?") },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         SendModeOption(
-                            title = "继续做，下一步参考这条",
-                            description = "不打断正在执行的工具；做完当前这一步后，AI 会按你的补充调整后续操作。",
+                            title = "Keep going; use this in the next step",
+                            description = "Doesn't interrupt the running tool; after the current step, the AI will adjust the next actions based on your note.",
                             color = Color(0xFFE4C7FF),
                             onClick = {
                                 submitRunningChoice(RunningSendChoice.CONTINUE_WITH_GUIDANCE)
                             },
                         )
                         SendModeOption(
-                            title = "做完当前任务，再处理这条",
-                            description = "把它放到下一条，不改变现在这项任务。",
+                            title = "Finish the current task first, then handle this",
+                            description = "Move it to the next message without changing the current task.",
                             color = MaterialTheme.colorScheme.surfaceContainerHigh,
                             onClick = {
                                 submitRunningChoice(RunningSendChoice.HANDLE_AFTER_CURRENT_TASK)
                             },
                         )
                         SendModeOption(
-                            title = "现在停下来，改做这条",
-                            description = "先停下手头这件事，收好已经做到的部分，再从这条消息重新开始。",
+                            title = "Stop now and do this instead",
+                            description = "Stop the current work, save what's done, then restart from this message.",
                             color = MaterialTheme.colorScheme.errorContainer,
                             onClick = {
                                 submitRunningChoice(RunningSendChoice.STOP_AND_REPLACE)
@@ -895,7 +895,7 @@ private fun ChatPageContent(
                 },
                 confirmButton = {
                     TextButton(onClick = { showSendModeDialog = false }) {
-                        Text("先不发送")
+                        Text("Don't send yet")
                     }
                 },
             )

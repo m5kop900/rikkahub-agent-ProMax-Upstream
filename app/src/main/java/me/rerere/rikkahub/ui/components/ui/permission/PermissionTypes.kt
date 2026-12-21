@@ -31,7 +31,7 @@ enum class PermissionStatus {
     Granted,
     /** 被拒绝但可以再次请求 */
     Denied,
-    /** 被拒绝且用户选择"不再询问" */
+    /** 被拒绝且用户选择"Don't ask again" */
     DeniedPermanently
 }
 

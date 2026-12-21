@@ -102,7 +102,7 @@ class PetDiarySummaryWorker(
             session.summaryState == PetSummaryState.READY.name
         ) return Result.success()
         val transcript = dao.getTurns(sessionId).joinToString("\n") { turn ->
-            "用户：${turn.userText ?: turn.interactionJson.orEmpty()}\n桌宠：${turn.assistantText.orEmpty()}"
+            "User: ${turn.userText ?: turn.interactionJson.orEmpty()}\nPet: ${turn.assistantText.orEmpty()}"
         }
         return runCatching { summarizer.summarize(session.assistantId, transcript) }
             .fold(

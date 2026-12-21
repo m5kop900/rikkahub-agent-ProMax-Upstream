@@ -162,7 +162,7 @@ internal object AmapResponseParser {
             isExact = false,
             coordinateDisclosure = CoordinateDisclosure.CONFIGURED_EXTERNAL,
             explicitExternalProvider = true,
-            attribution = "高德地图",
+            attribution = "Amap",
             requestedLanguage = request.languageTag,
         ).normalized()
         return if (address.hasUsableAddressField()) {

@@ -721,7 +721,7 @@ private fun McpToolCard(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(
-                        text = "启用",
+                        text = "Enable",
                         style = MaterialTheme.typography.labelSmall,
                     )
                     Switch(

@@ -67,7 +67,7 @@ fun PetDiaryDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (selected == null) "桌宠日记" else selected.title.ifBlank { selected.localDate }) },
+        title = { Text(if (selected == null) "Pet diary" else selected.title.ifBlank { selected.localDate }) },
         text = {
             if (selected == null) {
                 LazyColumn(modifier = Modifier.heightIn(max = 480.dp)) {
@@ -89,15 +89,15 @@ fun PetDiaryDialog(
                     items(turns, key = { it.turnId }) { turn ->
                         Column {
                             Text("你：${turn.userText ?: "[${turn.inputKind}] ${turn.interactionJson.orEmpty()}"}")
-                            Text("桌宠：${turn.assistantText.orEmpty()}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Pet: ${turn.assistantText.orEmpty()}", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                     item {
-                        Text("以下元数据可以修改；上面的原始对白不可改写。", style = MaterialTheme.typography.labelMedium)
-                        OutlinedTextField(title, { title = it.take(160) }, Modifier.fillMaxWidth(), label = { Text("标题") })
-                        OutlinedTextField(summary, { summary = it.take(4_000) }, Modifier.fillMaxWidth(), label = { Text("摘要") }, minLines = 2)
+                        Text("The metadata below can be edited; the original dialogue above cannot be changed.", style = MaterialTheme.typography.labelMedium)
+                        OutlinedTextField(title, { title = it.take(160) }, Modifier.fillMaxWidth(), label = { Text("Title") })
+                        OutlinedTextField(summary, { summary = it.take(4_000) }, Modifier.fillMaxWidth(), label = { Text("Summary") }, minLines = 2)
                         OutlinedTextField(tagsJson, { tagsJson = it.take(4_000) }, Modifier.fillMaxWidth(), label = { Text("标签 JSON") })
-                        OutlinedTextField(notes, { notes = it.take(8_000) }, Modifier.fillMaxWidth(), label = { Text("备注") }, minLines = 2)
+                        OutlinedTextField(notes, { notes = it.take(8_000) }, Modifier.fillMaxWidth(), label = { Text("Notes") }, minLines = 2)
                         Row {
                             TextButton(onClick = {
                                 scope.launch {
@@ -112,9 +112,9 @@ fun PetDiaryDialog(
                                         "local-user",
                                     ).toString()
                                 }
-                            }) { Text("保存修改") }
+                            }) { Text("Save changes") }
                             if (selected.summaryState == PetSummaryState.FAILED.name) {
-                                TextButton(onClick = { summaryScheduler.schedule(selected.sessionId) }) { Text("重试摘要") }
+                                TextButton(onClick = { summaryScheduler.schedule(selected.sessionId) }) { Text("Retry summary") }
                             }
                         }
                         when (selected.status) {
@@ -123,26 +123,26 @@ fun PetDiaryDialog(
                                     repository.softDelete(selected.sessionId, selected.stateVersion, "local-user")
                                     selectedId = null
                                 }
-                            }) { Text("移到30天回收站") }
+                            }) { Text("Move to 30-day trash") }
                             PetDialogueSessionStatus.SOFT_DELETED.name -> Row {
                                 TextButton(onClick = {
                                     scope.launch {
                                         repository.restore(selected.sessionId, selected.stateVersion, "local-user")
                                         selectedId = null
                                     }
-                                }) { Text("恢复") }
+                                }) { Text("Restore") }
                                 TextButton(onClick = {
                                     scope.launch {
                                         repository.deletePermanently(selected.sessionId, assistantId, selected.stateVersion)
                                         selectedId = null
                                     }
-                                }) { Text("永久删除") }
+                                }) { Text("Delete permanently") }
                             }
                         }
                         message?.let { Text(it, style = MaterialTheme.typography.labelSmall) }
                     }
                     item {
-                        Text("修改记录", style = MaterialTheme.typography.titleSmall)
+                        Text("Edit history", style = MaterialTheme.typography.titleSmall)
                         revisions.forEach { revision ->
                             Text(
                                 "v${revision.revision} · ${revision.operation} · ${revision.actor}",
@@ -155,7 +155,7 @@ fun PetDiaryDialog(
         },
         confirmButton = {
             TextButton(onClick = { if (selected == null) onDismiss() else selectedId = null }) {
-                Text(if (selected == null) "关闭" else "返回日记列表")
+                Text(if (selected == null) "Close" else "Back to diary list")
             }
         },
     )
@@ -167,12 +167,12 @@ private fun DiaryIndexCard(diary: PetDialogueSessionEntity, onClick: () -> Unit)
         Column(modifier = Modifier.padding(10.dp)) {
             Text(diary.title.ifBlank { diary.localDate }, style = MaterialTheme.typography.titleSmall)
             Text(
-                diary.summary.ifBlank { if (diary.summaryState == PetSummaryState.FAILED.name) "摘要失败" else "摘要生成中" },
+                diary.summary.ifBlank { if (diary.summaryState == PetSummaryState.FAILED.name) "Summary failed" else "Generating summary" },
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                if (diary.status == PetDialogueSessionStatus.SOFT_DELETED.name) "回收站 · 30天后清理" else diary.archiveReason.orEmpty(),
+                if (diary.status == PetDialogueSessionStatus.SOFT_DELETED.name) "Trash · cleared after 30 days" else diary.archiveReason.orEmpty(),
                 style = MaterialTheme.typography.labelSmall,
             )
         }

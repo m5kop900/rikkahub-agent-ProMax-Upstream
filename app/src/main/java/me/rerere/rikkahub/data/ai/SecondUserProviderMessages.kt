@@ -28,7 +28,7 @@ fun prepareSecondUserProviderMessages(messages: List<UIMessage>): List<UIMessage
                 .replace(Regex("\\s+"), " ")
                 .trim()
                 .take(MAX_SECOND_USER_DISPLAY_NAME_CHARS)
-                .ifBlank { "第二用户" }
+                .ifBlank { "Second User" }
             val identityEnvelope = UIMessagePart.Text(
                 """
                 [第二用户消息]

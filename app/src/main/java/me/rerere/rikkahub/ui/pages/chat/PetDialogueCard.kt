@@ -118,7 +118,7 @@ fun PetDialogueCard(
                         PetDialogueTurnDraft(
                             inputKind = PetDialogueInputKind.TEXT,
                             userText = submitted,
-                            assistantText = "我现在把这件事交给第二用户处理。",
+                            assistantText = "I'm handing this over to Second User now.",
                             action = PetAction.RUNNING,
                             handoff = PetHandoffDraft(
                                 mode = draftMode,
@@ -131,16 +131,16 @@ fun PetDialogueCard(
                     val result = requestId?.let { handoffCoordinator.submit(it, automatic = false) }
                     if (result is PetHandoffSubmitResult.Submitted) {
                         me.rerere.rikkahub.pet.overlay.DesktopPetService.showHandoffVisual(context)
-                        localNotice = "已交给第二用户，会按普通任务排队并继续使用原有审批规则。"
+                        localNotice = "Handed off to Second User. It will be queued as a normal task and keep the existing approval rules."
                     } else {
                         input = submitted
-                        localError = "转交暂未成功，请重试。"
+                        localError = "Handoff not successful yet, please try again."
                     }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Throwable) {
                     input = submitted
-                    localError = "转交暂未成功，请重试。"
+                    localError = "Handoff not successful yet, please try again."
                 } finally {
                     sending = false
                 }
@@ -158,17 +158,17 @@ fun PetDialogueCard(
         ) {
             Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.primaryContainer) {
                 Text(
-                    text = assistant.name.trim().take(1).ifBlank { "宠" },
+                    text = assistant.name.trim().take(1).ifBlank { "Pet" },
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                 )
             }
             Spacer(Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(assistant.name.ifBlank { "桌宠" }, style = MaterialTheme.typography.titleSmall)
+                Text(assistant.name.ifBlank { "Desktop pet" }, style = MaterialTheme.typography.titleSmall)
                 val latest = active?.turns?.takeLast(2).orEmpty()
                 Text(
                     text = latest.lastOrNull()?.assistantText?.ifBlank { null }
-                        ?: if (mainBusy) "主任务进行中，触摸只做本地反馈" else "点这里聊两句",
+                        ?: if (mainBusy) "Main task in progress; touch only gives local feedback" else "Tap here to chat a bit",
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.bodySmall,
@@ -177,7 +177,7 @@ fun PetDialogueCard(
             Column(horizontalAlignment = Alignment.End) {
                 Text("${active?.turns?.size ?: 0}/20 轮", style = MaterialTheme.typography.labelSmall)
                 if (pending.any { it.status == PetHandoffStatus.DRAFT.name }) {
-                    Text("待转交", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall)
+                    Text("Pending handoff", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall)
                 }
             }
         }
@@ -189,7 +189,7 @@ fun PetDialogueCard(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text("${assistant.name.ifBlank { "桌宠" }} · 当前短会话", style = MaterialTheme.typography.titleMedium)
+                Text("${assistant.name.ifBlank { "Desktop pet" }} · 当前短会话", style = MaterialTheme.typography.titleMedium)
                 LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp)) {
                     items(active?.turns.orEmpty(), key = { it.turnId }) { turn ->
                         Column(modifier = Modifier.padding(vertical = 5.dp)) {
@@ -212,7 +212,7 @@ fun PetDialogueCard(
                     value = input,
                     onValueChange = { value -> if (value.codePointCount(0, value.length) <= 500) input = value },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("最多500字") },
+                    label = { Text("Up to 500 characters") },
                     enabled = !sending,
                     maxLines = 4,
                 )
@@ -259,7 +259,7 @@ fun PetDialogueCard(
                                                     if (mode == PetHandoffMode.AUTO) {
                                                         autoHandoffId = updated.turns.lastOrNull()?.handoffRequestId
                                                     } else {
-                                                        localNotice = "桌宠已整理成转交草稿，你可以检查后交给第二用户。"
+                                                        localNotice = "The pet prepared a handoff draft. Review it and hand it to Second User."
                                                     }
                                                 }
                                             }
@@ -276,15 +276,15 @@ fun PetDialogueCard(
                                     }
                                     if (slot is PetInteractionSlotResult.Busy) {
                                         input = submitted
-                                        localError = "主任务已开始，这条桌宠消息没有发送"
+                                        localError = "The main task has started, so this pet message was not sent"
                                     } else {
                                         autoHandoffId?.let { requestId ->
                                             when (handoffCoordinator.submit(requestId, automatic = true)) {
                                                 is PetHandoffSubmitResult.Submitted -> {
                                                     me.rerere.rikkahub.pet.overlay.DesktopPetService.showHandoffVisual(context)
-                                                    localNotice = "桌宠已自动交给第二用户处理。"
+                                                    localNotice = "The pet automatically handed this to Second User."
                                                 }
-                                                else -> localError = "自动转交暂未成功，请在转交卡片中重试。"
+                                                else -> localError = "Automatic handoff failed. Please retry from the handoff card."
                                             }
                                         }
                                     }
@@ -293,21 +293,21 @@ fun PetDialogueCard(
                                 }
                             }
                         },
-                    ) { Text(if (sending) "回应中" else "发送") }
+                    ) { Text(if (sending) "Responding" else "Send") }
                     Button(
                         enabled = input.isNotBlank() && !sending,
                         onClick = handOffDirectly,
-                    ) { Text("交给第二用户") }
+                    ) { Text("Hand off to Second User") }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = {
                         scope.launch {
                             if (repository.archiveNow(assistantId, conversationKey) is PetArchiveResult.Empty) {
-                                localError = "当前没有可保存的对白"
+                                localError = "No dialogue to save right now"
                             }
                         }
-                    }) { Text("保存今天的对白") }
-                    TextButton(onClick = { showDiary = true }) { Text("查看日记") }
+                    }) { Text("Save today's dialogue") }
+                    TextButton(onClick = { showDiary = true }) { Text("View diary") }
                 }
                 pending.filter { it.status == PetHandoffStatus.DRAFT.name }.forEach { request ->
                     key(request.requestId) {
@@ -315,18 +315,18 @@ fun PetDialogueCard(
                         var handoffText by remember(request.stateVersion) { mutableStateOf(request.request) }
                         Card(modifier = Modifier.fillMaxWidth()) {
                             Column(modifier = Modifier.padding(10.dp)) {
-                                Text("待转交（可编辑）", style = MaterialTheme.typography.titleSmall)
+                                Text("Pending handoff (editable)", style = MaterialTheme.typography.titleSmall)
                                 OutlinedTextField(
                                     value = handoffTitle,
                                     onValueChange = { handoffTitle = it.take(160) },
                                     modifier = Modifier.fillMaxWidth(),
-                                    label = { Text("任务标题") },
+                                    label = { Text("Task title") },
                                 )
                                 OutlinedTextField(
                                     value = handoffText,
                                     onValueChange = { handoffText = it.take(2_000) },
                                     modifier = Modifier.fillMaxWidth(),
-                                    label = { Text("任务草稿") },
+                                    label = { Text("Task draft") },
                                     maxLines = 5,
                                 )
                                 Row {
@@ -339,12 +339,12 @@ fun PetDialogueCard(
                                                 handoffText,
                                             )
                                         }
-                                    }) { Text("保存草稿") }
+                                    }) { Text("Save draft") }
                                     TextButton(onClick = { scope.launch { handoffCoordinator.submit(request.requestId, false) } }) {
-                                        Text("转交")
+                                        Text("Hand off")
                                     }
                                     TextButton(onClick = { scope.launch { handoffCoordinator.dismiss(request.requestId, request.stateVersion) } }) {
-                                        Text("拒绝")
+                                        Text("Decline")
                                     }
                                 }
                             }
