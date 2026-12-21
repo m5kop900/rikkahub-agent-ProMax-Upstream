@@ -6,9 +6,6 @@ on:
     tags:
       - '[0-9]+.[0-9]+.[0-9]+'
 
-env:
-  # Play 发布轨道：production / beta / alpha / internal
-
 jobs:
   release:
     runs-on: ubuntu-latest
