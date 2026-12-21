@@ -8,9 +8,6 @@ on:
 
 env:
   # Play 发布轨道：production / beta / alpha / internal
-  PLAY_TRACK: production
-  # draft：上传后停在 Play Console 草稿，填好更新说明后手动发布
-  PLAY_STATUS: draft
 
 jobs:
   release:
@@ -87,9 +84,6 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleGithubRelease
 
-      - name: Build Play AAB
-        run: ./gradlew bundlePlayRelease
-
       # 只发 arm64 APK，文件名带版本号；mapping 压缩成 zip，解压后用 retrace 还原崩溃堆栈
       - name: Prepare release assets
         env:
@@ -109,14 +103,3 @@ jobs:
           name: ${{ steps.version.outputs.version }}
           draft: true
           files: dist/*
-
-      - name: Upload to Google Play
-        uses: r0adkll/upload-google-play@v1
-        with:
-          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
-          packageName: me.rerere.rikkahub
-          releaseFiles: app/build/outputs/bundle/playRelease/*.aab
-          mappingFile: app/build/outputs/mapping/playRelease/mapping.txt
-          releaseName: ${{ steps.version.outputs.version }}
-          track: ${{ env.PLAY_TRACK }}
-          status: ${{ env.PLAY_STATUS }}

@@ -1,0 +1,61 @@
+name: Debug APK
+
+# Builds a downloadable debug APK without any signing secrets.
+# Debug builds are signed with the auto-generated debug key, so no keystore is needed.
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: web-ui/pnpm-lock.yaml
+
+      - name: Install web-ui dependencies
+        working-directory: web-ui
+        run: pnpm install --frozen-lockfile
+
+      - name: Build debug APK
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleGithubDebug
+
+      - name: Rename APK
+        run: |
+          mkdir -p dist
+          SRC=$(ls app/build/outputs/apk/github/debug/*.apk | head -n 1)
+          cp "$SRC" dist/rikkahub-promax-debug.apk
+
+      - name: Publish to rolling release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: debug-latest
+          name: Debug build (latest)
+          prerelease: true
+          body: |
+            Debug APK built from commit `${{ github.sha }}`.
+            Debug builds are for testing only.
+          files: dist/rikkahub-promax-debug.apk
