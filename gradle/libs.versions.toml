@@ -203,6 +203,12 @@ sqlite-android = { module = "com.github.rikkahub:sqlite-android", version.ref = 
 termux-terminal-view = { module = "com.termux.termux-app:terminal-view", version.ref = "termux" }
 guava-listenablefuture = { module = "com.google.guava:listenablefuture", version = "9999.0-empty-to-avoid-conflict-with-guava" }
 
+bettertext-bom = { module = "com.github.re-ovo.bettertext:bom", version.ref = "bettertext" }
+bettertext-text = { module = "com.github.re-ovo.bettertext:text" }
+bettertext-latex = { module = "com.github.re-ovo.bettertext:latex" }
+bettertext-markdown = { module = "com.github.re-ovo.bettertext:markdown" }
+bettertext-highlight = { module = "com.github.re-ovo.bettertext:highlight" }
+
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
@@ -212,8 +218,3 @@ ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 android-test = { id = "com.android.test", version.ref = "agp" }
 baselineprofile = { id = "androidx.baselineprofile", version.ref = "baselineprofile" }
 spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }
-bettertext-bom = { module = "com.github.re-ovo.bettertext:bom", version.ref = "bettertext" }
-bettertext-text = { module = "com.github.re-ovo.bettertext:text" }
-bettertext-latex = { module = "com.github.re-ovo.bettertext:latex" }
-bettertext-markdown = { module = "com.github.re-ovo.bettertext:markdown" }
-bettertext-highlight = { module = "com.github.re-ovo.bettertext:highlight" }
