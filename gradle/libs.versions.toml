@@ -212,3 +212,8 @@ ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 android-test = { id = "com.android.test", version.ref = "agp" }
 baselineprofile = { id = "androidx.baselineprofile", version.ref = "baselineprofile" }
 spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }
+bettertext-bom = { module = "com.github.re-ovo.bettertext:bom", version.ref = "bettertext" }
+bettertext-text = { module = "com.github.re-ovo.bettertext:text" }
+bettertext-latex = { module = "com.github.re-ovo.bettertext:latex" }
+bettertext-markdown = { module = "com.github.re-ovo.bettertext:markdown" }
+bettertext-highlight = { module = "com.github.re-ovo.bettertext:highlight" }
