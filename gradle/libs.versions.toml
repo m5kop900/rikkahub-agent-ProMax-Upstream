@@ -75,6 +75,7 @@ lucide-icons = "1.1.0"
 quickie-bundled = "1.11.0"
 sonner = "0.3.9"
 sqlite-vector = "0.9.92"
+ktlint = "1.8.0"
 
 [libraries]
 android-gradle-plugin = { module = "com.android.tools.build:gradle", version.ref = "agp" }
