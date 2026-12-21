@@ -87,10 +87,6 @@
   <string name="assistant_extensions_page_empty_skills">사용 가능한 스킬이 없습니다. Extensions에서 설치하세요.</string>
   <string name="assistant_extensions_page_goto_extensions">확장 프로그램으로 이동</string>
   <string name="assistant_extensions_page_goto_prompts">프롬프트로 이동</string>
-  <string name="assistant_extensions_page_tab_lorebooks">Lorebooks</string>
-  <string name="assistant_extensions_page_tab_mode_injections">모드 주입</string>
-  <string name="assistant_extensions_page_tab_quick_messages">빠른 메시지</string>
-  <string name="assistant_extensions_page_tab_skills">스킬</string>
   <string name="assistant_extensions_page_title">확장 프로그램</string>
   <string name="assistant_importer_import_failed">가져오기 실패</string>
   <string name="assistant_importer_import_tavern_json">타번 캐릭터 카드 가져오기 (JSON)</string>
@@ -114,7 +110,6 @@
   <string name="assistant_page_background_opacity">배경 투명도</string>
   <string name="assistant_page_background_opacity_desc">채팅 배경 이미지의 표시 투명도를 조절합니다</string>
   <string name="assistant_page_background_opacity_value">투명도: %1$d%%</string>
-  <string name="assistant_page_background_set">배경 이미지 설정됨</string>
   <string name="assistant_page_balanced">균형</string>
   <string name="assistant_page_body_key">본문 키</string>
   <string name="assistant_page_body_value">본문 값 (JSON)</string>
@@ -301,7 +296,7 @@
   <string name="assistant_page_max_tokens_no_token_limit">토큰 제한 없음</string>
   <string name="assistant_page_memory">기억 기능</string>
   <string name="assistant_page_memory_count">기억: %d</string>
-  <string name="assistant_page_memory_desc">기억 기능 활성화 시, 모델이 대화 중 사용자 정보를 적극적으로 기록하고 이후 대화에서 활용합니다. 이 기능은 모델이 도구 호출을 지원해야 제대로 작동합니다</string>
+  <string name="assistant_page_memory_desc">기억 기능이 활성화되면 어시스턴트가 사용자가 알려준 내용을 기억하고 이후 대화에서 활용합니다. 채팅이 잠시 멈추면 기억이 백그라운드에서 정리됩니다. 이 기능이 제대로 작동하려면 모델이 도구 호출을 지원해야 합니다</string>
   <string name="assistant_page_message_template">메시지 내용 템플릿</string>
   <string name="assistant_page_message_template_desc">LLM에 전송되기 전 채팅 메시지 형식을 제어. 일반적으로 수정할 필요 없음</string>
   <string name="assistant_page_message_template_missing_message">템플릿에 {{ message }}가 없어 사용자 메시지가 전송되지 않습니다</string>
@@ -312,7 +307,7 @@
   <string name="assistant_page_quick_message_title">제목</string>
   <string name="assistant_page_quick_messages">빠른 메시지</string>
   <string name="assistant_page_recent_chats">최근 채팅 참조</string>
-  <string name="assistant_page_recent_chats_desc">활성화 시, 어시스턴트가 최근 채팅 기록을 참조하여 더 맥락에 맞는 응답을 제공합니다</string>
+  <string name="assistant_page_recent_chats_desc">활성화되면 어시스턴트가 과거 대화에서 관련 정보를 검색할 수 있습니다.</string>
   <string name="assistant_page_regex_affecting_scopes">영향 범위:</string>
   <string name="assistant_page_regex_desc">메시지를 보내거나 받기 전에 변환할 정규식 패턴을 정의하세요</string>
   <string name="assistant_page_regex_find_regex">정규식 찾기</string>
@@ -484,7 +479,7 @@
   <string name="chat_message_tool_search_web">웹 검색: %1$s</string>
   <string name="chat_message_tool_submit">제출</string>
   <string name="chat_page_cancel">취소</string>
-  <string name="chat_page_check_title_model_settings">제목 모델 설정 확인</string>
+  <string name="chat_page_check_fast_model_settings">빠른 모델 설정 확인</string>
   <string name="chat_page_clear_all_errors">모두 지우기</string>
   <string name="chat_page_compress_additional_prompt">추가 지침(선택 사항)</string>
   <string name="chat_page_compress_additional_prompt_hint">보존하거나 집중할 내용을 지정하세요</string>
@@ -687,7 +682,6 @@
   <string name="gnss_diagnostic_state_unavailable">사용할 수 없음</string>
   <string name="gnss_diagnostic_title">GNSS / 베이더우 오프라인 테스트</string>
   <string name="history_page_cancel">취소</string>
-  <string name="history_page_conversation_deleted">대화 삭제됨</string>
   <string name="history_page_delete">삭제</string>
   <string name="history_page_delete_all">전체 삭제</string>
   <string name="history_page_delete_all_confirmation">정말 모든 대화를 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.</string>
@@ -990,7 +984,7 @@
   <string name="model_list_no_providers">사용 가능한 AI 제공업체가 없습니다. 설정에서 추가하세요</string>
   <string name="model_list_search_placeholder">모델 이름을 입력하여 검색</string>
   <string name="model_list_select_model">모델 선택</string>
-  <string name="more_options">추가 옵션</string>
+  <string name="more_options">옵션 더보기</string>
   <string name="no_text_content_to_copy">복사할 텍스트 콘텐츠가 없습니다</string>
   <string name="notification_channel_accessibility_keep_alive">접근성 보호</string>
   <string name="notification_channel_chat_completed">채팅 완료</string>
@@ -1014,7 +1008,7 @@
   <string name="permission_diaog_title">권한 요청</string>
   <string name="permission_go_to_settings">앱 설정으로 이동</string>
   <string name="permission_local_network">로컬 네트워크</string>
-  <string name="permission_local_network_desc">같은 로컬 네트워크의 기기에서 Web 서버에 접근할 수 있도록 허용합니다</string>
+  <string name="permission_local_network_desc">로컬 네트워크의 자체 호스팅 서비스에 연결하거나 다른 기기에서 Web 서버에 접근하려면 필요합니다</string>
   <string name="permission_microphone">마이크</string>
   <string name="permission_microphone_desc">음성 인식을 위해 마이크 권한이 필요합니다</string>
   <string name="permission_notification">알림</string>
@@ -1024,11 +1018,8 @@
   <string name="photo">사진</string>
   <string name="pin_chat">채팅 고정</string>
   <string name="pinned_chats">고정된 채팅</string>
-  <string name="placeholder_battery_level">배터리 잔량</string>
   <string name="placeholder_char">어시스턴트명</string>
   <string name="placeholder_current_date">날짜</string>
-  <string name="placeholder_current_datetime">날짜와 시간</string>
-  <string name="placeholder_current_time">시간</string>
   <string name="placeholder_device_info">기기 정보</string>
   <string name="placeholder_locale">로케일</string>
   <string name="placeholder_model_id">모델 ID</string>
@@ -1109,7 +1100,7 @@
   <string name="reasoning_off">꺼짐</string>
   <string name="reasoning_off_desc">사고 기능 끄기, 모델이 질문에 직접 응답합니다</string>
   <string name="reasoning_picker_hint">모든 모델이 깊이 조정을 지원하는 것은 아닙니다. 모델 및 제공자 문서를 참조하세요.</string>
-  <string name="reasoning_picker_title">모델 사고 깊이 조정</string>
+  <string name="reasoning_picker_title">사고 깊이 조정</string>
   <string name="reasoning_xhigh">XHigh</string>
   <string name="regenerate">다시 생성</string>
   <string name="regenerate_confirm_message">이 메시지를 다시 생성하시겠습니까?</string>
@@ -1139,7 +1130,7 @@
   <string name="safe_mode_crash_report">충돌 보고서</string>
   <string name="safe_mode_current_assistant">현재 어시스턴트: %s</string>
   <string name="safe_mode_default_assistant">기본 비서</string>
-  <string name="safe_mode_description">앱이 마지막 실행에서 충돌했습니다. 문제를 해결하려면 다른 어시스턴트로 전환할 수 있습니다.</string>
+  <string name="safe_mode_description">앱이 마지막 실행에서 충돌했습니다.</string>
   <string name="safe_mode_switch_assistant">어시스턴트 전환</string>
   <string name="safe_mode_title">안전 모드</string>
   <string name="search_ability_scrape">스크래핑</string>
@@ -1185,7 +1176,7 @@
   <string name="send">전송</string>
   <string name="setting_asr_configure_api_key">API 키</string>
   <string name="setting_asr_configure_dashscope_api_key_desc">DashScope API 키</string>
-  <string name="setting_asr_configure_dashscope_vad_desc">서버 VAD 민감도, 0으로 설정 시 VAD 비활성화</string>
+  <string name="setting_asr_configure_dashscope_vad_desc">서버 VAD 감지 임계값. 권장: 0.0; 범위: -1 ~ 1.</string>
   <string name="setting_asr_configure_dashscope_websocket_desc">DashScope 실시간 웹소켓 엔드포인트</string>
   <string name="setting_asr_configure_language">언어</string>
   <string name="setting_asr_configure_language_code_desc">선택 언어 코드, 예: zh-CN, en-US, ja-JP</string>
@@ -1341,8 +1332,6 @@
   <string name="setting_display_page_title">디스플레이 설정</string>
   <string name="setting_display_page_tts_only_read_quoted_desc">활성화하면 TTS가 따옴표 안의 내용만 읽습니다</string>
   <string name="setting_display_page_tts_only_read_quoted_title">TTS가 인용 콘텐츠만 읽기</string>
-  <string name="setting_display_page_use_app_icon_style_loading_indicator_desc">기본 원형 로딩 표시기 대신 앱 아이콘 애니메이션을 사용합니다</string>
-  <string name="setting_display_page_use_app_icon_style_loading_indicator_title">앱 아이콘 스타일 로딩 표시기 사용</string>
   <string name="setting_display_page_volume_key_scroll_desc">볼륨 키로 페이지를 스크롤합니다. 전자 잉크 화면에 적합합니다.</string>
   <string name="setting_display_page_volume_key_scroll_ratio">스크롤 양</string>
   <string name="setting_display_page_volume_key_scroll_title">볼륨 키 페이지 스크롤</string>
@@ -1463,7 +1452,7 @@
   <string name="setting_page_built_in_tools_search_desc">Google 검색 통합 활성화</string>
   <string name="setting_page_built_in_tools_url_context">URL 컨텍스트</string>
   <string name="setting_page_built_in_tools_url_context_desc">URL 콘텐츠 처리 활성화</string>
-  <string name="setting_page_chat_storage">채팅 저장 공간</string>
+  <string name="setting_page_chat_storage">저장 공간 관리</string>
   <string name="setting_page_chat_storage_desc">%1$d개 파일, %2$.2f MB</string>
   <string name="setting_page_code_display_settings">코드 표시</string>
   <string name="setting_page_color_mode">색상 모드</string>
@@ -1721,7 +1710,6 @@ mDNS 주소: .local 호스트네임을 사용하며, IP를 몰라도 같은 네�
   <string name="setting_provider_page_api_key">API 키</string>
   <string name="setting_provider_page_api_path">API 경로</string>
   <string name="setting_provider_page_avaliable_models">사용 가능한 모델</string>
-  <string name="setting_provider_page_balance_api_path">잔액 API 경로</string>
   <string name="setting_provider_page_balance_info">계정 잔액 확인</string>
   <string name="setting_provider_page_balance_json_key">결과 Json 키</string>
   <string name="setting_provider_page_basic_settings">기본 설정</string>
@@ -1775,9 +1763,9 @@ mDNS 주소: .local 호스트네임을 사용하며, IP를 몰라도 같은 네�
   <string name="setting_provider_page_response_api_warning">Response API는 OpenAI의 차세대 API입니다. 대부분의 제공업체에서 지원하지 않습니다. 이것이 무엇인지 모르는 경우 활성화하지 마세요.</string>
   <string name="setting_provider_page_save">저장</string>
   <string name="setting_provider_page_save_success">저장 성공</string>
-  <string name="setting_provider_page_scan_error">오류: %s</string>
   <string name="setting_provider_page_scan_qr_code">QR 코드 스캔</string>
   <string name="setting_provider_page_search_providers">공급자 검색</string>
+  <string name="setting_provider_page_recommend">추천 공급자</string>
   <string name="setting_provider_page_select_all">전체 선택 (%1$d)</string>
   <string name="setting_provider_page_select_from_gallery">갤러리에서 선택</string>
   <string name="setting_provider_page_service_account_email">서비스 계정 이메일</string>
@@ -1838,7 +1826,11 @@ mDNS 주소: .local 호스트네임을 사용하며, IP를 몰라도 같은 네�
   <string name="setting_tts_page_provider_type">제공업체 유형</string>
   <string name="setting_tts_page_provider_type_description">TTS 제공업체 유형 선택</string>
   <string name="setting_tts_page_selected">선택됨</string>
+  <string name="setting_tts_page_similarity_boost">유사도 향상</string>
+  <string name="setting_tts_page_similarity_boost_description">음성이 원본과 얼마나 일치하는지 제어 (0.0 - 1.0)</string>
   <string name="setting_tts_page_speech_rate">말하기 속도</string>
+  <string name="setting_tts_page_stability">안정성</string>
+  <string name="setting_tts_page_stability_description">음성의 안정성 제어 (0.0 - 1.0, 낮을수록 더 표현력 풍부)</string>
   <string name="setting_tts_page_speech_rate_description">말하기 속도 제어 (0.1 - 3.0, 1.0은 일반)</string>
   <string name="setting_tts_page_speed">속도</string>
   <string name="setting_tts_page_speed_description">말하기 속도 (0.25 - 4.0)</string>
@@ -2034,6 +2026,7 @@ mDNS 주소: .local 호스트네임을 사용하며, IP를 몰라도 같은 네�
   <string name="text_area_save">저장</string>
   <string name="theme_name_autumn">가을 노랑</string>
   <string name="theme_name_black">중립 검정</string>
+  <string name="theme_name_minimal">미니멀 화이트</string>
   <string name="theme_name_ocean">해양 청색</string>
   <string name="theme_name_sakura">벚꽃 핑크</string>
   <string name="theme_name_spring">들판 녹색</string>

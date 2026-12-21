@@ -19,7 +19,7 @@ object TimeReminderTransformer : InputMessageTransformer {
         messages: List<UIMessage>,
     ): List<UIMessage> {
         if (!ctx.assistant.enableTimeReminder) return messages
-        return applyTimeReminder(messages)
+        return applyTimeReminder(messages, ctx.assistant.timeReminderIntervalMinutes)
     }
 }
 

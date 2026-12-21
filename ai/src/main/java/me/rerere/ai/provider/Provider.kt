@@ -7,10 +7,12 @@ import kotlinx.serialization.Transient
 import kotlinx.serialization.json.JsonElement
 import me.rerere.ai.core.ReasoningLevel
 import me.rerere.ai.core.Tool
-import me.rerere.ai.ui.ImageAspectRatio
+import me.rerere.ai.core.TokenUsage
+import me.rerere.ai.ui.ImageGenSize
 import me.rerere.ai.ui.ImageGenerationItem
-import me.rerere.ai.ui.MessageChunk
+import me.rerere.ai.ui.StreamChunk
 import me.rerere.ai.ui.UIMessage
+import kotlin.uuid.Uuid
 
 // 提供商实现
 // 采用无状态设计，使用时除了需要传入需要的参数外，还需要传入provider setting作为参数
@@ -36,13 +38,13 @@ interface Provider<T : ProviderSetting> {
         providerSetting: T,
         messages: List<UIMessage>,
         params: TextGenerationParams,
-    ): MessageChunk
+    ): TextGenerationResult
 
     suspend fun streamText(
         providerSetting: T,
         messages: List<UIMessage>,
         params: TextGenerationParams,
-    ): Flow<MessageChunk>
+    ): Flow<StreamChunk>
 
     suspend fun generateEmbedding(
         providerSetting: T,
@@ -54,7 +56,9 @@ interface Provider<T : ProviderSetting> {
     suspend fun generateImage(
         providerSetting: ProviderSetting,
         params: ImageGenerationParams,
-    ): Flow<ImageGenerationItem>
+    ): Flow<ImageGenerationItem> {
+        error("Image generation is not supported")
+    }
 
     suspend fun editImage(
         providerSetting: ProviderSetting,
@@ -456,6 +460,15 @@ class ProviderCacheIdentity private constructor(
 }
 
 @Serializable
+data class TextGenerationResult(
+    val id: String,
+    val model: String,
+    val message: UIMessage,
+    val finishReason: String? = null,
+    val usage: TokenUsage? = null,
+)
+
+@Serializable
 data class TextGenerationParams(
     val model: Model,
     val temperature: Float? = null,
@@ -510,7 +523,7 @@ data class ImageGenerationParams(
     val model: Model,
     val prompt: String,
     val numOfImages: Int = 1,
-    val aspectRatio: ImageAspectRatio = ImageAspectRatio.SQUARE,
+    val size: String = ImageGenSize.AUTO.value,
     val partialImages: Int = 2,
     val customHeaders: List<CustomHeader> = emptyList(),
     val customBody: List<CustomBody> = emptyList(),
@@ -522,7 +535,7 @@ data class ImageEditParams(
     val prompt: String,
     val images: List<String>,
     val numOfImages: Int = 1,
-    val aspectRatio: ImageAspectRatio = ImageAspectRatio.SQUARE,
+    val size: String = ImageGenSize.AUTO.value,
     val partialImages: Int = 2,
     val customHeaders: List<CustomHeader> = emptyList(),
     val customBody: List<CustomBody> = emptyList(),

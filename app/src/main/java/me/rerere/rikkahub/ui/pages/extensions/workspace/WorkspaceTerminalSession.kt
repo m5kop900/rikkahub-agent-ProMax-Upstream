@@ -10,9 +10,11 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.inputmethod.InputMethodManager
 import androidx.core.net.toUri
+import com.termux.terminal.LocalPtyTransport
 import com.termux.terminal.TerminalEmulator
 import com.termux.terminal.TerminalSession
 import com.termux.terminal.TerminalSessionClient
+import com.termux.terminal.TerminalTransport
 import com.termux.view.TerminalView
 import com.termux.view.TerminalViewClient
 import me.rerere.rikkahub.data.files.FileFolders
@@ -23,7 +25,7 @@ import me.rerere.workspace.WorkspaceStorageMode
 import me.rerere.rikkahub.data.files.SharedExchangeDirectory
 
 internal fun createWorkspaceTerminalSession(
-    context: Context,
+    transport: TerminalTransport,
     root: String,
     client: TerminalSessionClient,
 ): TerminalSession {
@@ -85,7 +87,6 @@ internal fun createWorkspaceTerminalSession(
     ).apply {
         mSessionName = root
     }
-}
 
 internal fun prepareWorkspaceTerminalSession(context: Context, root: String) {
     val appContext = context.applicationContext
@@ -121,6 +122,7 @@ internal fun workspaceRootfsReady(context: Context, root: String): Boolean {
 
 internal class WorkspaceTerminalSessionClient(
     private val context: Context,
+    private val onTitleUpdated: (String?) -> Unit,
     private val onFinished: () -> Unit,
 ) : TerminalSessionClient {
     var terminalView: TerminalView? = null
@@ -129,7 +131,9 @@ internal class WorkspaceTerminalSessionClient(
         terminalView?.onScreenUpdated()
     }
 
-    override fun onTitleChanged(changedSession: TerminalSession) = Unit
+    override fun onTitleChanged(changedSession: TerminalSession) {
+        onTitleUpdated(changedSession.title)
+    }
 
     override fun onSessionFinished(finishedSession: TerminalSession) {
         terminalView?.onScreenUpdated()
@@ -329,9 +333,6 @@ internal class WorkspaceTerminalViewClient(
     }
 }
 
-private const val WORKSPACE_DIR = "/workspace"
-private const val SKILLS_DIR = "/skills"
-
 // 一个 URL 最多还原跨越的软换行行数(向上/向下各算), 足够覆盖任意真实 URL
 private const val URL_MAX_WRAP_ROWS = 50
 
@@ -341,7 +342,7 @@ private val URL_REGEX =
 // 终端里 URL 后面常跟标点(行尾句号、被括号包裹等), 打开前去掉这些结尾字符
 private val URL_TRAILING_TRIM = charArrayOf('.', ',', ';', ':', '!', '?', ')', ']', '}', '\'', '"')
 
-private fun Context.activeDnsServers(): List<String> {
+internal fun Context.activeDnsServers(): List<String> {
     val connectivityManager =
         getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return emptyList()
     val network = connectivityManager.activeNetwork ?: return emptyList()

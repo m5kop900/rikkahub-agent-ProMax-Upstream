@@ -82,9 +82,8 @@ sealed class TTSProviderSetting {
         override var name: String = "MiniMax TTS",
         val apiKey: String = "",
         val baseUrl: String = "https://api.minimaxi.com/v1",
-        val model: String = "speech-2.6-turbo",
+        val model: String = "speech-2.8-hd",
         val voiceId: String = "female-shaonv",
-        val emotion: String = "calm",
         val speed: Float = 1.0f
     ) : TTSProviderSetting() {
         override fun copyProvider(
@@ -104,10 +103,11 @@ sealed class TTSProviderSetting {
         override var id: Uuid = Uuid.random(),
         override var name: String = "Qwen TTS",
         val apiKey: String = "",
-        val baseUrl: String = "https://dashscope.aliyuncs.com/api/v1",
-        val model: String = "qwen3-tts-flash",
-        val voice: String = "Cherry",
-        val languageType: String = "Auto"
+        val baseUrl: String = "https://{WorkspaceId}.cn-beijing.maas.aliyuncs.com/api/v1",
+        val model: String = "qwen-audio-3.0-tts-flash",
+        val voice: String = "longanhuan_v3.6",
+        val format: String = "wav",
+        val sampleRate: Int = 24000,
     ) : TTSProviderSetting() {
         override fun copyProvider(
             id: Uuid,
@@ -170,7 +170,7 @@ sealed class TTSProviderSetting {
         override var name: String = "MiMo TTS",
         val apiKey: String = "",
         val baseUrl: String = "https://api.xiaomimimo.com/v1",
-        val model: String = "mimo-v2-tts",
+        val model: String = "mimo-v2.5-tts",
         val voice: String = "mimo_default"
     ) : TTSProviderSetting() {
         override fun copyProvider(

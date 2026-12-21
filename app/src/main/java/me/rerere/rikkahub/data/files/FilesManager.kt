@@ -442,6 +442,57 @@ class FilesManager(
         managedFolderCoordinator.delete(id, deleteFromDisk)
     }
 
+    suspend fun deleteAll(folder: String = FileFolders.UPLOAD): Boolean = withContext(Dispatchers.IO) {
+        val dir = File(context.filesDir, folder)
+        val entries = dir.listFiles()
+        if (dir.exists() && entries == null) {
+            return@withContext false
+        }
+
+        var allDeletedFromDisk = true
+        entries.orEmpty().forEach { entry ->
+            if (!runCatching { entry.deleteRecursively() }.getOrDefault(false)) {
+                allDeletedFromDisk = false
+            }
+        }
+
+        if (allDeletedFromDisk) {
+            repository.deleteByFolder(folder)
+            return@withContext true
+        }
+
+        repository.listByFolder(folder).first().forEach { entity ->
+            if (!getFile(entity).exists()) {
+                repository.deleteById(entity.id)
+            }
+        }
+        false
+    }
+
+    suspend fun deleteOlderThan(
+        folder: String = FileFolders.UPLOAD,
+        cutoffMillis: Long,
+    ): Boolean = withContext(Dispatchers.IO) {
+        var allDeleted = true
+        repository.listByFolder(folder).first()
+            .filter { it.createdAt < cutoffMillis }
+            .forEach { entity ->
+                val file = getFile(entity)
+                val deletedFromDisk = !file.exists() || runCatching {
+                    file.deleteRecursively()
+                }.getOrDefault(false)
+
+                if (deletedFromDisk) {
+                    if (repository.deleteById(entity.id) == 0) {
+                        allDeleted = false
+                    }
+                } else {
+                    allDeleted = false
+                }
+            }
+        allDeleted
+    }
+
     private fun createTargetFile(folder: String, displayName: String, mimeType: String?): File {
         val dir = File(context.filesDir, folder)
         if (!dir.exists()) {
@@ -519,9 +570,15 @@ class FilesManager(
         FileUtils.guessMimeType(file, fileName)
 }
 
+data class SyncResult(
+    val inserted: Int,
+    val removed: Int,
+)
+
 object FileFolders {
     const val UPLOAD = "upload"
     const val SKILLS = "skills"
+    const val BUILTIN_SKILLS = "builtin_skills"
     const val FONTS = "fonts"
     const val TOOL_OUTPUTS = "tool_outputs"
     const val PET_PACKAGES = "pet_packages"

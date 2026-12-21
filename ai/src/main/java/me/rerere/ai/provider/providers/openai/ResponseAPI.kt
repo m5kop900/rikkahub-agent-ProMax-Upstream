@@ -1,14 +1,20 @@
 package me.rerere.ai.provider.providers.openai
 
 import android.util.Log
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonArrayBuilder
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
@@ -44,22 +50,30 @@ import me.rerere.ai.ui.MessageChunk
 import me.rerere.ai.ui.FinishCategory
 import me.rerere.ai.ui.GenerationTerminal
 import me.rerere.ai.ui.OpenAIReasoningMetadata
+import me.rerere.ai.ui.ReasoningType
+import me.rerere.ai.ui.ServerToolMetadata
+import me.rerere.ai.ui.ServerToolProtocol
+import me.rerere.ai.ui.ServerToolStatus
+import me.rerere.ai.ui.StreamChunk
 import me.rerere.ai.ui.UIMessage
-import me.rerere.ai.ui.UIMessageChoice
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.ai.ui.metadataAs
 import me.rerere.ai.ui.toMetadata
 import me.rerere.ai.util.KeyRoulette
 import me.rerere.ai.util.configureReferHeaders
+import me.rerere.ai.util.configureSessionHeaders
 import me.rerere.ai.util.encodeBase64
 import me.rerere.ai.util.json
+import me.rerere.ai.util.logRequestBody
+import me.rerere.ai.util.logResponseContent
 import me.rerere.ai.util.mergeCustomBody
+import me.rerere.ai.util.mergeCustomHeaders
 import me.rerere.ai.util.parseErrorDetail
 import me.rerere.ai.util.stringSafe
-import me.rerere.ai.util.toHeaders
 import me.rerere.common.http.await
 import me.rerere.common.http.jsonObjectOrNull
 import me.rerere.common.http.jsonPrimitiveOrNull
+import me.rerere.common.http.sse.newEventSource
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ConnectionPool
@@ -162,7 +176,40 @@ class ResponseAPI(
         val attemptClient = if (attestation == null) client else
             client.forPreparedResponseBackgroundAttempt()
         val requestBody = buildRequestBody(
-            providerSetting = providerSetting,
+            capabilities = endpoint.capabilities,
+            messages = messages,
+            params = params,
+            stream = false,
+        )
+        val request = Request.Builder()
+            .url(endpoint.url)
+            .apply { endpoint.configureRequest(this) }
+            .post(json.encodeToString(requestBody).toRequestBody("application/json".toMediaType()))
+            .addHeader("Content-Type", "application/json")
+            .build()
+
+        logRequestBody(TAG, "generateText") { json.encodeToString(requestBody) }
+
+        // await() waits for the response headers; reading the body can still block.
+        client.newCall(request).await().use { response ->
+            if (!response.isSuccessful) {
+                throw Exception("Failed to get response: ${response.code} ${response.body.string()}")
+            }
+
+            val bodyStr = response.body.string()
+            logResponseContent(TAG) { "generateText: $bodyStr" }
+            val bodyJson = json.parseToJsonElement(bodyStr).jsonObject
+            parseResponseOutput(bodyJson)
+        }
+    }
+
+    internal fun streamText(
+        endpoint: ResponsesEndpoint,
+        messages: List<UIMessage>,
+        params: TextGenerationParams
+    ): Flow<StreamChunk> = callbackFlow {
+        val requestBody = buildRequestBody(
+            capabilities = endpoint.capabilities,
             messages = messages,
             params = params,
             stream = true,
@@ -174,11 +221,6 @@ class ResponseAPI(
             )
             .headers(params.customHeaders.toHeaders())
             .post(json.encodeToString(requestBody).toRequestBody("application/json".toMediaType()))
-            .addHeader(
-                "Authorization",
-                "Bearer ${keyRoulette.next(providerSetting.apiKey, providerSetting.id.toString())}"
-            )
-            .configureReferHeaders(providerSetting.baseUrl)
             .build()
 
         Log.i(TAG, "streamText: model=${params.model.modelId}, messages=${messages.size}, tools=${params.tools.size}")
@@ -238,6 +280,7 @@ class ResponseAPI(
             }
 
             override fun onClosed(eventSource: EventSource) {
+                sendChunks(decoder.onClosed())
                 close()
             }
         }
@@ -269,7 +312,7 @@ class ResponseAPI(
     ): JsonObject = buildRequestBody(providerSetting, messages, params, stream)
 
     internal fun buildRequestBody(
-        providerSetting: ProviderSetting.OpenAI,
+        capabilities: ResponseProviderCapabilities,
         messages: List<UIMessage>,
         params: TextGenerationParams,
         stream: Boolean
@@ -286,15 +329,12 @@ class ResponseAPI(
                 if (params.temperature != null) put("temperature", params.temperature)
                 if (params.topP != null) put("top_p", params.topP)
             }
-            if (params.maxTokens != null) put("max_output_tokens", params.maxTokens)
 
             // system instructions
-            if (messages.any { it.role == MessageRole.SYSTEM }) {
-                val parts = messages.first { it.role == MessageRole.SYSTEM }.parts
-                put(
-                    "instructions",
-                    parts.filterIsInstance<UIMessagePart.Text>().joinToString("\n") { it.text })
-            }
+            val systemPrompt = messages.firstOrNull { it.role == MessageRole.SYSTEM }
+                ?.parts?.filterIsInstance<UIMessagePart.Text>()?.joinToString("\n") { it.text }
+            val systemRole = capabilities.systemMessageRole
+            if (systemPrompt != null && systemRole == null) put("instructions", systemPrompt)
 
             // messages
             put("input", buildMessages(messages, params.model.inputModalities))
@@ -309,16 +349,18 @@ class ResponseAPI(
                     if (capabilities.supportsReasoningSummary) {
                         put("summary", "auto")
                     }
-                    if (level != ReasoningLevel.AUTO) {
-                        put("effort", level.effort)
-                    }
-                })
-                if (capabilities.supportEncryptedContent) {
-                    put("include", buildJsonArray {
-                        add("reasoning.encrypted_content")
-                    })
+                    capabilities.reasoningEffort(params.reasoningLevel, params.model.modelId)?.let { put("effort", it) }
                 }
+                if (reasoning.isNotEmpty()) put("reasoning", reasoning)
             }
+            if (capabilities.supportEncryptedContent &&
+                (reasoningModel || capabilities.alwaysIncludeEncryptedContent)) {
+                put("include", buildJsonArray {
+                    add("reasoning.encrypted_content")
+                })
+            }
+            // 会话 ID 作为 prompt_cache_key，同一会话的请求能命中提示缓存
+            params.sessionId?.let { put("prompt_cache_key", it) }
 
             // Response API uses one flat tools array. Function tools and OpenAI built-ins must
             // be emitted together; writing a second `tools` key would silently replace the
@@ -357,7 +399,7 @@ class ResponseAPI(
                             BuiltInTools.ImageGeneration -> {
                                 add(buildJsonObject {
                                     put("type", "image_generation")
-                                    put("model", "gpt-image-2")
+                                    put("model", "gpt-image-2.5-sunburst")
                                 })
                             }
                         }
@@ -377,7 +419,14 @@ class ResponseAPI(
         toolResultInputModalities: Collection<Modality>,
     ) = buildJsonArray {
         messages
-            .filter { it.isValidToUpload() && it.role != MessageRole.SYSTEM }
+            .filter { message ->
+                message.role != MessageRole.SYSTEM && (
+                    message.isValidToUpload() || message.parts.any { part ->
+                        part is UIMessagePart.Reasoning &&
+                            part.metadataAs<OpenAIReasoningMetadata>()?.encryptedContent != null
+                    }
+                    )
+            }
             .forEach { message ->
                 if (message.role == MessageRole.ASSISTANT) {
                     addAssistantItems(message, toolResultInputModalities)
@@ -397,28 +446,57 @@ class ResponseAPI(
         for (group in groups) {
             when (group) {
                 is PartGroup.Content -> {
+                    val emittedReasoningIds = mutableSetOf<String>()
                     group.parts.forEach { part ->
                         when (part) {
                             is UIMessagePart.Reasoning -> {
+                                val reasoningMetadata = part.metadataAs<OpenAIReasoningMetadata>()
+                                val reasoningId = reasoningMetadata?.reasoningId
+                                if (reasoningId != null && !emittedReasoningIds.add(reasoningId)) {
+                                    return@forEach
+                                }
                                 // 先输出累积的文本/图片内容
                                 if (contentBuffer.isNotEmpty()) {
                                     addContentItem(MessageRole.ASSISTANT, contentBuffer)
                                     contentBuffer.clear()
                                 }
                                 // 输出 reasoning item
-                                val reasoningMetadata = part.metadataAs<OpenAIReasoningMetadata>()
+                                val reasoningParts = if (reasoningId == null) {
+                                    listOf(part)
+                                } else {
+                                    group.parts.filterIsInstance<UIMessagePart.Reasoning>().filter {
+                                        it.metadataAs<OpenAIReasoningMetadata>()?.reasoningId == reasoningId
+                                    }
+                                }
                                 add(buildJsonObject {
                                     put("type", "reasoning")
-                                    reasoningMetadata?.reasoningId?.let {
-                                        put("id", it)
-                                    }
+                                    reasoningId?.let { put("id", it) }
                                     put("summary", buildJsonArray {
-                                        add(buildJsonObject {
-                                            put("type", "summary_text")
-                                            put("text", part.reasoning)
-                                        })
+                                        reasoningParts
+                                            .filter { it.reasoningType == ReasoningType.SUMMARY_TEXT }
+                                            .filter { it.reasoning.isNotEmpty() }
+                                            .forEach {
+                                                add(buildJsonObject {
+                                                    put("type", "summary_text")
+                                                    put("text", it.reasoning)
+                                                })
+                                            }
                                     })
-                                    reasoningMetadata?.encryptedContent?.let {
+                                    val encryptedContent = reasoningMetadata?.encryptedContent
+                                    val content = reasoningParts
+                                        .filter { it.reasoningType == ReasoningType.REASONING_TEXT }
+                                        .filter { it.reasoning.isNotEmpty() }
+                                    if (encryptedContent == null && content.isNotEmpty()) {
+                                        put("content", buildJsonArray {
+                                            content.forEach {
+                                                add(buildJsonObject {
+                                                    put("type", "reasoning_text")
+                                                    put("text", it.reasoning)
+                                                })
+                                            }
+                                        })
+                                    }
+                                    encryptedContent?.let {
                                         put("encrypted_content", it)
                                     }
                                 })
@@ -436,6 +514,14 @@ class ResponseAPI(
                                 contentBuffer.add(part)
                             }
 
+                            is UIMessagePart.ServerTool -> {
+                                if (contentBuffer.isNotEmpty()) {
+                                    addContentItem(MessageRole.ASSISTANT, contentBuffer)
+                                    contentBuffer.clear()
+                                }
+                                addServerToolItem(part)
+                            }
+
                             else -> {}
                         }
                     }
@@ -448,7 +534,7 @@ class ResponseAPI(
                         contentBuffer.clear()
                     }
 
-                    // 输出 function_call + function_call_output
+                    // 同一批并发工具调用需先输出全部 function_call，再输出对应结果。
                     group.tools.forEach { tool ->
                         val replay = ToolResultReplayPlan.create(
                             output = tool.output,
@@ -460,6 +546,8 @@ class ResponseAPI(
                             put("name", tool.toolName)
                             put("arguments", ToolReplayArguments.from(tool.input).serialized)
                         })
+                    }
+                    group.tools.forEach { tool ->
                         add(buildJsonObject {
                             put("type", "function_call_output")
                             put("call_id", tool.toolCallId)
@@ -491,6 +579,34 @@ class ResponseAPI(
         if (contentBuffer.isNotEmpty()) {
             addContentItem(MessageRole.ASSISTANT, contentBuffer)
         }
+    }
+
+    private fun JsonArrayBuilder.addServerToolItem(tool: UIMessagePart.ServerTool) {
+        val metadata = tool.metadataAs<ServerToolMetadata>()
+        val protocol = metadata?.protocol
+        if (protocol != null && protocol != ServerToolProtocol.OPENAI_RESPONSES) return
+
+        val rawCall = metadata?.call.takeIf { protocol == ServerToolProtocol.OPENAI_RESPONSES }
+        if (rawCall != null) {
+            add(rawCall)
+            return
+        }
+
+        add(buildJsonObject {
+            put("type", "${tool.toolName.removeSuffix("_call")}_call")
+            put("id", tool.toolCallId)
+            put("status", tool.status.toOpenAIStatus())
+            tool.input?.let { input ->
+                if (tool.toolName.removeSuffix("_call") == "web_search") {
+                    put("action", input)
+                } else if (input is JsonObject) {
+                    input.forEach { (key, value) -> put(key, value) }
+                } else {
+                    put("input", input)
+                }
+            }
+            tool.output?.let { put("output", it) }
+        })
     }
 
     private fun JsonArrayBuilder.addUserItems(message: UIMessage) {
@@ -766,8 +882,12 @@ class ResponseAPI(
             val type = output["type"]?.jsonPrimitive?.content ?: error("output type not found")
             when (type) {
                 "reasoning" -> {
-                    val summary = output["summary"]?.jsonArray ?: error("summary not found")
-                    summary.map { it.jsonObject }.forEach { part ->
+                    val reasoningMetadata = OpenAIReasoningMetadata(
+                        reasoningId = output["id"]?.jsonPrimitive?.contentOrNull,
+                        encryptedContent = output["encrypted_content"]?.jsonPrimitive?.contentOrNull,
+                    ).toMetadata()
+                    val reasoningPartStart = parts.size
+                    output["summary"]?.jsonArray.orEmpty().map { it.jsonObject }.forEach { part ->
                         val partType = part["type"]?.jsonPrimitive?.content ?: error("part type not found")
                         when (partType) {
                             "summary_text" -> {
@@ -776,11 +896,37 @@ class ResponseAPI(
                                     UIMessagePart.Reasoning(
                                         reasoning = text,
                                         createdAt = Clock.System.now(),
-                                        finishedAt = Clock.System.now()
+                                        finishedAt = Clock.System.now(),
+                                        metadata = reasoningMetadata,
+                                        reasoningType = ReasoningType.SUMMARY_TEXT,
                                     )
                                 )
                             }
                         }
+                    }
+                    output["content"]?.jsonArray.orEmpty().map { it.jsonObject }.forEach { part ->
+                        if (part["type"]?.jsonPrimitive?.contentOrNull == "reasoning_text") {
+                            parts.add(
+                                UIMessagePart.Reasoning(
+                                    reasoning = part["text"]?.jsonPrimitive?.content ?: error("text not found"),
+                                    createdAt = Clock.System.now(),
+                                    finishedAt = Clock.System.now(),
+                                    metadata = reasoningMetadata,
+                                    reasoningType = ReasoningType.REASONING_TEXT,
+                                )
+                            )
+                        }
+                    }
+                    if (parts.size == reasoningPartStart) {
+                        parts.add(
+                            UIMessagePart.Reasoning(
+                                reasoning = "",
+                                createdAt = Clock.System.now(),
+                                finishedAt = Clock.System.now(),
+                                metadata = reasoningMetadata,
+                                reasoningType = ReasoningType.REASONING_TEXT,
+                            )
+                        )
                     }
                 }
 
@@ -797,6 +943,16 @@ class ResponseAPI(
                             output = emptyList()
                         )
                     )
+                }
+
+                // 部分兼容网关会在服务端执行函数工具，并把结果作为 function_call_output 一起返回
+                "function_call_output" -> {
+                    val callId = output["call_id"]?.jsonPrimitive?.content ?: error("call_id not found")
+                    val index = parts.indexOfLast { it is UIMessagePart.Tool && it.toolCallId == callId }
+                    if (index >= 0) {
+                        val tool = parts[index] as UIMessagePart.Tool
+                        parts[index] = tool.copy(output = listOf(UIMessagePart.Text(output.functionCallOutputText())))
+                    }
                 }
 
                 "message" -> {
@@ -821,10 +977,14 @@ class ResponseAPI(
                         }
                     }
                 }
+
+                else -> if (isOpenAIServerToolCall(type)) {
+                    parts.add(output.toOpenAIServerTool())
+                }
             }
         }
 
-        return MessageChunk(
+        return TextGenerationResult(
             id = jsonObject["id"]?.jsonPrimitive?.contentOrNull ?: "",
             model = jsonObject["model"]?.jsonPrimitive?.contentOrNull ?: "",
             choices = listOf(
@@ -910,7 +1070,8 @@ class ResponseAPI(
             promptTokens = jsonObject["input_tokens"]?.jsonPrimitive?.intOrNull ?: 0,
             completionTokens = jsonObject["output_tokens"]?.jsonPrimitive?.intOrNull ?: 0,
             totalTokens = jsonObject["total_tokens"]?.jsonPrimitive?.intOrNull ?: 0,
-            cachedTokens = jsonObject["input_tokens_details"]?.jsonObjectOrNull?.get("cached_tokens")?.jsonPrimitive?.intOrNull
+            cachedTokens =
+            jsonObject["input_tokens_details"]?.jsonObjectOrNull?.get("cached_tokens")?.jsonPrimitive?.intOrNull
                 ?: 0
         )
     }
@@ -924,7 +1085,18 @@ private fun List<UIMessagePart>.isOnlyTextPart(): Boolean {
 
 internal data class ResponseProviderCapabilities(
     val supportsReasoningSummary: Boolean = true,
-    val supportEncryptedContent: Boolean = true
+    val supportEncryptedContent: Boolean = true,
+    // 不为 null 时 system 提示以这个角色的消息放在 input 开头，不用 instructions 字段
+    val systemMessageRole: String? = null,
+    // 是否接受 temperature、top_p 和 max_output_tokens
+    val supportsSamplingParams: Boolean = true,
+    // 非推理模型也请求加密推理内容：不保存会话时，自带推理的模型要靠它接上多轮推理
+    val alwaysIncludeEncryptedContent: Boolean = false,
+    // 推理档位对应的 reasoning.effort（参数依次是档位、模型 id），返回 null 时不带
+    val reasoningEffort: (
+        ReasoningLevel,
+        String,
+    ) -> String? = { level, _ -> level.effort.takeIf { level != ReasoningLevel.AUTO } },
 )
 
 internal fun resolveResponseProviderCapabilities(host: String): ResponseProviderCapabilities {

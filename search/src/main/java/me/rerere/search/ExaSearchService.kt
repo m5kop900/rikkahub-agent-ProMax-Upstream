@@ -13,12 +13,19 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import me.rerere.ai.core.InputSchema
 import me.rerere.search.SearchService.Companion.keyRoulette
 
 object ExaSearchService : SearchService<SearchServiceOptions.ExaOptions> {
+    private const val MAX_EVIDENCE_TEXT_CHARACTERS = 8_000
+    private const val MAX_EVIDENCE_HIGHLIGHT_CHARACTERS = 1_200
+    private const val MIN_MAX_AGE_HOURS = -1
+    private const val MAX_MAX_AGE_HOURS = 720
     override val name: String = "Exa"
 
     @Composable
@@ -38,7 +45,7 @@ object ExaSearchService : SearchService<SearchServiceOptions.ExaOptions> {
             properties = buildJsonObject {
                 put("query", buildJsonObject {
                     put("type", "string")
-                    put("description", "search keyword")
+                    put("description", SEARCH_QUERY_DESCRIPTION)
                 })
                 put("type", buildJsonObject {
                     put("type", "string")
@@ -48,6 +55,22 @@ object ExaSearchService : SearchService<SearchServiceOptions.ExaOptions> {
                         add("auto")
                         add("deep")
                     })
+                })
+                put("startPublishedDate", buildJsonObject {
+                    put("type", "string")
+                    put("description", "Optional ISO-8601 publication date lower bound; results are published after this date")
+                })
+                put("endPublishedDate", buildJsonObject {
+                    put("type", "string")
+                    put("description", "Optional ISO-8601 publication date upper bound; results are published before this date")
+                })
+                put("includeDomains", domainArraySchema("Optional domains to include"))
+                put("excludeDomains", domainArraySchema("Optional domains to exclude"))
+                put("maxAgeHours", buildJsonObject {
+                    put("type", "integer")
+                    put("description", "Optional maximum age in hours for fetched page content; use only when content freshness matters")
+                    put("minimum", MIN_MAX_AGE_HOURS)
+                    put("maximum", MAX_MAX_AGE_HOURS)
                 })
             },
             required = listOf("query")

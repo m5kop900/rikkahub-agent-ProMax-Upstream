@@ -40,10 +40,6 @@ val appModule = module {
         me.rerere.rikkahub.diagnostics.agenttiming.AgentTimingStore(clock = get())
     }
     single {
-        Highlighter(get())
-    }
-
-    single {
         AppEventBus()
     }
 
@@ -541,7 +537,14 @@ val appModule = module {
     }
 
     single {
-        UpdateChecker(get())
+        LocalTools(get(), get(), get(), get(), get(), get())
+    }
+
+    single {
+        UpdateChecker(
+            client = get(),
+            appScope = get(),
+        )
     }
 
     single {
@@ -852,6 +855,7 @@ val appModule = module {
         ChatService(
             context = get(),
             appScope = get(),
+            appEventBus = get(),
             settingsStore = get(),
             conversationRepo = get(),
             memoryRepository = get(),
@@ -943,6 +947,7 @@ val appModule = module {
             appScope = get(),
             chatService = get(),
             conversationRepo = get(),
+            folderRepo = get(),
             settingsStore = get(),
             filesManager = get()
         )

@@ -122,6 +122,25 @@ class ExampleUnitTest {
     }
 
     @Test
+    fun commandWithoutStdinGetsImmediateEof() {
+        val baseDir = Files.createTempDirectory("workspace-stdin-eof-test").toFile()
+        val manager = WorkspaceManager(baseDir)
+        val root = "test-workspace"
+        manager.ensureWorkspace(root)
+
+        // 不传 stdin 时子进程的 stdin 应立即 EOF; cat 会直接退出而不是等管道输入
+        val result = manager.executeCommand(
+            root = root,
+            command = "cat",
+            timeoutMillis = 10_000,
+        )
+
+        assertFalse(result.timedOut)
+        assertEquals(0, result.exitCode)
+        assertEquals("", result.stdout)
+    }
+
+    @Test
     fun prootRunnerRequiresRootfs() {
         val baseDir = Files.createTempDirectory("workspace-proot-test").toFile()
         val manager = WorkspaceManager(
@@ -189,6 +208,33 @@ class ExampleUnitTest {
         assertTrue(File(linuxDir, "tmp").canWrite())
         assertTrue(File(linuxDir, "var/tmp").canWrite())
         assertTrue(File(linuxDir, "root").isDirectory)
+    }
+
+    @Test
+    fun rootfsPatcherRestoresStickyBitOnTempDirs() {
+        val linuxDir = Files.createTempDirectory("rootfs-patch-test").toFile()
+        File(linuxDir, "etc").mkdirs()
+        val tmp = File(linuxDir, "tmp").apply { mkdirs() }.toPath()
+        Files.setAttribute(tmp, "unix:mode", "777".toInt(8))
+
+        RootfsPatcher().patch(linuxDir)
+
+        listOf(tmp, File(linuxDir, "var/tmp").toPath()).forEach { dir ->
+            val mode = Files.getAttribute(dir, "unix:mode") as Int
+            assertEquals("1777", (mode and "7777".toInt(8)).toString(8))
+        }
+    }
+
+    @Test
+    fun rootfsPatcherIgnoresDanglingTempDirLink() {
+        val linuxDir = Files.createTempDirectory("rootfs-patch-test").toFile()
+        File(linuxDir, "etc").mkdirs()
+        File(linuxDir, "var").mkdirs()
+        Files.createSymbolicLink(File(linuxDir, "var/tmp").toPath(), File("/rikkahub-missing/tmp").toPath())
+
+        RootfsPatcher().patch(linuxDir)
+
+        assertTrue(File(linuxDir, "tmp").isDirectory)
     }
 
     private fun tarGz(vararg entries: TarTestEntry): ByteArray {

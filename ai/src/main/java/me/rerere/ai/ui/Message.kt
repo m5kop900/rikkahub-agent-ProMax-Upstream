@@ -3,16 +3,14 @@ package me.rerere.ai.ui
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
-import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.Transient
 import me.rerere.ai.core.MessageRole
 import me.rerere.ai.core.TokenUsage
 import me.rerere.ai.provider.Model
 import me.rerere.ai.util.json
+import kotlin.math.roundToInt
 import kotlin.time.Clock
-import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
 // 公共消息抽象, 具体的Provider实现会转换为API接口需要的DTO
@@ -51,6 +49,8 @@ data class UIMessage(
         .toLocalDateTime(TimeZone.currentSystemDefault()),
     val finishedAt: LocalDateTime? = null,
     val modelId: Uuid? = null,
+    // 模型名称的快照：modelId 指向的模型被删除后，靠它继续显示这条消息由谁生成
+    val modelSnapshot: ModelSnapshot? = null,
     val usage: TokenUsage? = null,
     val translation: String? = null,
     val state: UIMessageState = UIMessageState.COMPLETED
@@ -199,6 +199,13 @@ data class UIMessage(
         }
     }
 
+    /**
+     * 只有 [UIMessagePart.Notice]，没有用户或模型说的话。
+     * user 消息这样是运行时事件单独开了一轮，助手消息这样是取走通知后回复还没出来或失败了。
+     */
+    val isNoticeOnly: Boolean
+        get() = parts.isNotEmpty() && parts.all { it is UIMessagePart.Notice }
+
     fun getTools() = parts.filterIsInstance<UIMessagePart.Tool>()
 
     fun isValidToUpload() = parts.any { part ->
@@ -223,8 +230,25 @@ data class UIMessage(
         it is UIMessagePart.Image && it.url.startsWith("data:")
     }
 
-    operator fun plus(chunk: MessageChunk): UIMessage {
-        return this.appendChunk(chunk)
+    /**
+     * 最后一次请求的 usage
+     *
+     * 没有 [lastUsage] 的旧消息退回用 [usage]：多步消息的 usage 是累计值，会比实际偏大。
+     */
+    fun lastRequestUsage(): TokenUsage? = lastUsage ?: usage
+
+    /** 最后一次请求结束时的上下文占用（prompt + completion） */
+    fun contextTokens(): Int? = lastRequestUsage()?.let { it.promptTokens + it.completionTokens }
+
+    /**
+     * 用快照还原出一个只用于展示名称和图标的 [Model]
+     *
+     * 仅在按 [modelId] 查不到模型时使用；其余字段都是默认值，不能拿它发起请求。
+     */
+    fun snapshotModel(): Model? {
+        val id = modelId ?: return null
+        val snapshot = modelSnapshot ?: return null
+        return Model(modelId = snapshot.modelId, displayName = snapshot.displayName, id = id)
     }
 
     companion object {
@@ -246,26 +270,13 @@ data class UIMessage(
 }
 
 /**
- * 处理MessageChunk合并
- *
- * @receiver 已有消息列表
- * @param chunk 消息chunk
- * @param model 模型, 可以不传，如果传了，会把模型id写入到消息，标记是哪个模型输出的消息
- * @return 新消息列表
+ * 消息上保存的模型名称快照, 对应 [Model.modelId] 与 [Model.displayName]
  */
-fun List<UIMessage>.handleMessageChunk(chunk: MessageChunk, model: Model? = null): List<UIMessage> {
-    require(this.isNotEmpty()) {
-        "messages must not be empty"
-    }
-    val choice = chunk.choices.getOrNull(0) ?: return this
-    val message = choice.delta ?: choice.message ?: return this
-    if (this.last().role != message.role) {
-        return this + (UIMessage(modelId = model?.id, role = message.role, parts = emptyList()) + chunk)
-    } else {
-        val last = this.last() + chunk
-        return this.dropLast(1) + last
-    }
-}
+@Serializable
+data class ModelSnapshot(
+    val modelId: String,
+    val displayName: String,
+)
 
 /**
  * 判断这个消息是否有有任何用户**可输入内容**
@@ -299,13 +310,21 @@ fun List<UIMessagePart>.isEmptyUIMessage(): Boolean {
             is UIMessagePart.Reasoning -> message.reasoning.isBlank()
             is UIMessagePart.Video -> message.url.isBlank()
             is UIMessagePart.Audio -> message.url.isBlank()
+            is UIMessagePart.Tool,
+            is UIMessagePart.ServerTool,
+            is UIMessagePart.Notice,
+            -> false
             else -> true
         }
     }
 }
 
-fun List<UIMessage>.limitContext(size: Int): List<UIMessage> {
-    if (size <= 0 || this.size <= size) return this
+/**
+ * 截断后保留的消息条数占上限的比例
+ *
+ * 越小则截断点前进的步幅越大, 连续命中缓存的轮数越多, 但一次丢弃的上下文也越多
+ */
+private const val CONTEXT_KEEP_RATIO = 0.5f
 
     // Move the boundary in large deterministic strides instead of sliding it by one message on
     // every turn. For limit=40 the first overflow keeps roughly 20 messages, then the same prefix
@@ -321,7 +340,7 @@ fun List<UIMessage>.limitContext(size: Int): List<UIMessage> {
 private fun List<UIMessage>.alignContextStart(startIndex: Int): Int {
     var adjustedStartIndex = startIndex
 
-    // 循环往前查找，直到满足所有依赖条件
+    // 循环往前查找, 直到满足所有依赖条件
     var needsAdjustment = true
     val visitedIndices = mutableSetOf<Int>()
 
@@ -555,7 +574,7 @@ sealed class UIMessagePart {
 /**
  * Sort message parts by type priority:
  * - Reasoning (-1): shown first
- * - Text, Tool, ToolCall, ToolResult, Search (0): middle
+ * - Text, Tool, ServerTool, ToolCall, ToolResult, Search (0): middle
  * - Image, Video, Audio, Document (1): shown last
  *
  * WARNING: This function is intended for migration only.
@@ -571,7 +590,8 @@ fun List<UIMessagePart>.toSortedMessageParts(): List<UIMessagePart> {
     // Skip sorting if multiple Reasoning or Text parts exist to preserve semantic order
     val reasoningCount = count { it is UIMessagePart.Reasoning }
     val textCount = count { it is UIMessagePart.Text }
-    if (reasoningCount > 1 || textCount > 1) {
+    // Notice 的位置决定它在请求里插在哪, 排序会把它挪到推理之后
+    if (reasoningCount > 1 || textCount > 1 || any { it is UIMessagePart.Notice }) {
         return this
     }
     return sortedBy { part ->
@@ -579,9 +599,11 @@ fun List<UIMessagePart>.toSortedMessageParts(): List<UIMessagePart> {
             is UIMessagePart.Reasoning -> -1
             is UIMessagePart.Text -> 0
             is UIMessagePart.Tool -> 0
+            is UIMessagePart.ServerTool -> 0
             is UIMessagePart.ToolCall -> 0
             is UIMessagePart.ToolResult -> 0
             is UIMessagePart.Search -> 0
+            is UIMessagePart.Notice -> 0
             is UIMessagePart.Image -> 1
             is UIMessagePart.Video -> 1
             is UIMessagePart.Audio -> 1
@@ -802,8 +824,12 @@ fun <T> List<T>.migrateToolNodes(
                                                 )
                                             )
                                         )
-                                    } else part
-                                } else part
+                                    } else {
+                                        part
+                                    }
+                                } else {
+                                    part
+                                }
                             }
 
                             is UIMessagePart.ToolCall -> {

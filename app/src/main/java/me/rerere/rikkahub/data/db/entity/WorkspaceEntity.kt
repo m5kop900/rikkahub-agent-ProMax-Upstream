@@ -4,8 +4,13 @@ import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import me.rerere.rikkahub.data.model.SshWorkspaceSettings
+import me.rerere.rikkahub.data.model.WorkspaceStorageMount
 import me.rerere.rikkahub.utils.JsonInstant
 import me.rerere.workspace.Workspace
+import me.rerere.workspace.WorkspaceBindMount
+import me.rerere.workspace.WorkspaceCapabilities
+import me.rerere.workspace.WorkspaceManager
 import me.rerere.workspace.WorkspaceShellStatus
 import me.rerere.workspace.WorkspaceStorageMode
 
@@ -36,7 +41,51 @@ data class WorkspaceEntity(
     // 工具审批的用户覆盖项 (toolName -> needsApproval)，未覆盖的工具沿用默认值
     @ColumnInfo("tool_approvals", defaultValue = "{}")
     val toolApprovals: String = "{}",
+    @ColumnInfo("shell_compatibility_mode", defaultValue = "0")
+    val shellCompatibilityMode: Boolean = false,
+    @ColumnInfo("type", defaultValue = "LOCAL")
+    val type: String = WorkspaceType.LOCAL.name,
+    // SSH 工作区的连接配置 (SshWorkspaceSettings 的 JSON, 凭据为 Keystore 密文), 本地工作区为 null
+    @ColumnInfo("ssh_config")
+    val sshConfig: String? = null,
+    // 挂载进 Rootfs 的共享存储目录 (WorkspaceStorageMount 列表的 JSON), 只对本地工作区生效
+    @ColumnInfo("storage_mounts", defaultValue = "[]")
+    val storageMounts: String = "[]",
 ) {
+    fun isSsh(): Boolean = type == WorkspaceType.SSH.name
+
+    fun capabilities(): WorkspaceCapabilities =
+        runCatching { WorkspaceType.valueOf(type) }.getOrDefault(WorkspaceType.LOCAL).capabilities
+
+    fun sshSettings(): SshWorkspaceSettings? = sshConfig?.let { config ->
+        runCatching { JsonInstant.decodeFromString<SshWorkspaceSettings>(config) }.getOrNull()
+    }
+
+    /** 工作区文件目录在执行环境内的绝对路径, 不需要连接即可得到, 供界面展示 */
+    fun workspaceDir(): String =
+        if (isSsh()) {
+            sshSettings()?.let { SshWorkspaceBackend.layoutOf(it.remoteDir).workspaceDir } ?: "/"
+        } else {
+            WorkspaceManager.ROOTFS_WORKSPACE_DIR
+        }
+
+    fun storageMountList(): List<WorkspaceStorageMount> = runCatching {
+        JsonInstant.decodeFromString<List<WorkspaceStorageMount>>(storageMounts)
+    }.getOrDefault(emptyList())
+
+    /** 叠加在全局挂载表之后的工作区自有挂载; 共享存储目录在 Rootfs 内挂到同一路径 */
+    fun extraBindMounts(): List<WorkspaceBindMount> =
+        if (!capabilities().rootfs) {
+            emptyList()
+        } else {
+            storageMountList().map { mount ->
+                WorkspaceBindMount(source = File(mount.path), target = mount.path, writable = mount.writable)
+            }
+        }
+
+    fun supportsTerminal(): Boolean =
+        capabilities().terminal && shellStatus != WorkspaceShellStatus.DISABLED.name
+
     fun toolApprovalOverrides(): Map<String, Boolean> = runCatching {
         JsonInstant.decodeFromString<Map<String, Boolean>>(toolApprovals)
     }.getOrDefault(emptyMap())

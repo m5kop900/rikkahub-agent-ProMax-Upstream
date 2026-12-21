@@ -16,14 +16,16 @@ fun navigateToChatPage(
     initText: String? = null,
     initFiles: List<Uri> = emptyList(),
     nodeId: Uuid? = null,
+    assistantId: Uuid? = null,
 ) {
     Log.i(TAG, "navigateToChatPage: navigate to $chatId")
-    navigator.clearAndNavigate(
+    navigator.navigateToChat(
         Screen.Chat(
             id = chatId.toString(),
             text = initText,
             files = initFiles.map { it.toString() },
             nodeId = nodeId?.toString(),
+            assistantId = assistantId?.toString(),
         )
     )
 }
@@ -46,7 +48,7 @@ private val ALLOWED_MIME_TYPES = setOf(
 
 private val ALLOWED_FILE_EXTENSIONS = setOf(
     "txt", "md", "csv", "json", "js", "jsx", "mjs", "cjs",
-    "html", "css", "vue", "svelte", "xml",
+    "html", "css", "vue", "svelte", "xml", "agc",
     "py", "rb", "lua", "sql", "java", "kt", "ts", "tsx",
     "dart", "php", "swift", "go",
     "bat", "cmd", "ps1", "psm1", "sh", "bash", "zsh", "fish",

@@ -48,7 +48,11 @@ object SettingsJsonMigrator {
                 if (extractedQuickMessages.isNotEmpty()) {
                     val existing = root["quickMessages"]
                     val existingArray = existing?.let {
-                        runCatching { JsonInstant.parseToJsonElement(JsonInstant.encodeToString(it)) as? JsonArray }.getOrNull()
+                        runCatching {
+                            JsonInstant.parseToJsonElement(
+                                JsonInstant.encodeToString(it)
+                            ) as? JsonArray
+                        }.getOrNull()
                     } ?: JsonArray(emptyList())
                     val existingIds = existingArray.mapNotNull {
                         (it as? JsonObject)?.get("id")?.toString()?.trim('"')

@@ -1,5 +1,7 @@
+import org.apache.tools.ant.taskdefs.condition.Os
+
 plugins {
-    alias(libs.plugins.android.library)
+    id("rikkahub.android.library")
 }
 
 val webUiDir = rootProject.layout.projectDirectory.dir("web-ui")
@@ -55,29 +57,9 @@ val buildWebUi = tasks.register<Exec>("buildWebUi") {
 
 android {
     namespace = "me.rerere.rikkahub.web"
-    compileSdk {
-        version = release(37)
-    }
 
     defaultConfig {
         minSdk = 24
-
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        consumerProguardFiles("consumer-rules.pro")
-    }
-
-    buildTypes {
-        release {
-            isMinifyEnabled = false
-            proguardFiles(
-                getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
-            )
-        }
-    }
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_11
-        targetCompatibility = JavaVersion.VERSION_11
     }
 }
 
@@ -87,8 +69,6 @@ tasks.named("preBuild") {
 
 dependencies {
     implementation(libs.androidx.core.ktx)
-    implementation(libs.androidx.appcompat)
-    implementation(libs.material)
 
     // ktor server
     implementation(libs.ktor.server.default.headers)
@@ -96,7 +76,6 @@ dependencies {
     implementation(libs.ktor.server.compression)
     implementation(libs.ktor.server.cors)
     api(libs.ktor.server.auth)
-    api(libs.ktor.server.auth.jwt)
     api(libs.ktor.server.core)
     implementation(libs.ktor.server.host.common)
     api(libs.ktor.server.content.negotiation)

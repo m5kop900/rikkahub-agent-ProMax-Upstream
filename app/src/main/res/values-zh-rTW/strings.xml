@@ -87,10 +87,6 @@
   <string name="assistant_extensions_page_empty_skills">沒有可用的技能，請在 Extensions 中安裝一個</string>
   <string name="assistant_extensions_page_goto_extensions">前往擴充功能</string>
   <string name="assistant_extensions_page_goto_prompts">前往提示</string>
-  <string name="assistant_extensions_page_tab_lorebooks">Lorebooks</string>
-  <string name="assistant_extensions_page_tab_mode_injections">模式注入</string>
-  <string name="assistant_extensions_page_tab_quick_messages">快速訊息</string>
-  <string name="assistant_extensions_page_tab_skills">技能</string>
   <string name="assistant_extensions_page_title">擴充功能</string>
   <string name="assistant_importer_import_failed">匯入失敗</string>
   <string name="assistant_importer_import_tavern_json">匯入酒館角色卡 (JSON)</string>
@@ -114,7 +110,6 @@
   <string name="assistant_page_background_opacity">背景透明度</string>
   <string name="assistant_page_background_opacity_desc">調整聊天背景圖片顯示透明度</string>
   <string name="assistant_page_background_opacity_value">透明度：%1$d%%</string>
-  <string name="assistant_page_background_set">已設定背景圖片</string>
   <string name="assistant_page_balanced">平衡</string>
   <string name="assistant_page_body_key">Body Key</string>
   <string name="assistant_page_body_value">Body 值 (JSON)</string>
@@ -301,7 +296,7 @@
   <string name="assistant_page_max_tokens_no_token_limit">無Token限制</string>
   <string name="assistant_page_memory">記憶</string>
   <string name="assistant_page_memory_count">記憶: %d</string>
-  <string name="assistant_page_memory_desc">啟用記憶後，模型在與你對話時嘗試主動記錄你的資訊，並在後續其他對話中使用，此功能需要模型支援工具調用才能正常工作</string>
+  <string name="assistant_page_memory_desc">啟用記憶後，助手會記住你告訴它的內容，並在之後的對話中使用。對話停下來後，記憶會在背景自動整理。此功能需要模型支援工具調用才能正常工作</string>
   <string name="assistant_page_message_template">聊天內容模板</string>
   <string name="assistant_page_message_template_desc">控制聊天訊息在發送給LLM之前的內容格式，通常不需要修改</string>
   <string name="assistant_page_message_template_missing_message">範本未包含 {{ message }}，使用者訊息將不會被傳送</string>
@@ -312,7 +307,7 @@
   <string name="assistant_page_quick_message_title">標題</string>
   <string name="assistant_page_quick_messages">快速訊息</string>
   <string name="assistant_page_recent_chats">參考歷史聊天記錄</string>
-  <string name="assistant_page_recent_chats_desc">啟用後，助手將參考最近的聊天歷史記錄來提供更有上下文的回應</string>
+  <string name="assistant_page_recent_chats_desc">啟用時，允許助手搜尋過去的對話以獲取相關資訊</string>
   <string name="assistant_page_regex_affecting_scopes">影響範圍：</string>
   <string name="assistant_page_regex_desc">定義正規表示式模式，在傳送或接收前轉換訊息</string>
   <string name="assistant_page_regex_find_regex">尋找正規表示式</string>
@@ -484,7 +479,7 @@
   <string name="chat_message_tool_search_web">搜尋網頁: %1$s</string>
   <string name="chat_message_tool_submit">提交</string>
   <string name="chat_page_cancel">取消</string>
-  <string name="chat_page_check_title_model_settings">檢查標題模型設定</string>
+  <string name="chat_page_check_fast_model_settings">檢查快速模型設定</string>
   <string name="chat_page_clear_all_errors">清除全部</string>
   <string name="chat_page_compress_additional_prompt">額外指示（選填）</string>
   <string name="chat_page_compress_additional_prompt_hint">指定要保留或聚焦的內容</string>
@@ -687,7 +682,6 @@
   <string name="gnss_diagnostic_state_unavailable">無法使用</string>
   <string name="gnss_diagnostic_title">GNSS / 北斗離線自我測試</string>
   <string name="history_page_cancel">取消</string>
-  <string name="history_page_conversation_deleted">對話已刪除</string>
   <string name="history_page_delete">刪除</string>
   <string name="history_page_delete_all">刪除全部</string>
   <string name="history_page_delete_all_confirmation">確定要刪除所有對話嗎？此操作無法撤銷。</string>
@@ -1014,7 +1008,7 @@
   <string name="permission_diaog_title">權限請求</string>
   <string name="permission_go_to_settings">前往設定</string>
   <string name="permission_local_network">本地網路</string>
-  <string name="permission_local_network_desc">允許同一區域網路內的裝置存取 Web 伺服器</string>
+  <string name="permission_local_network_desc">連線區域網路內的自建服務，以及讓其他裝置存取 Web 伺服器時需要此權限</string>
   <string name="permission_microphone">麥克風</string>
   <string name="permission_microphone_desc">需要麥克風權限才能進行語音辨識</string>
   <string name="permission_notification">通知</string>
@@ -1024,11 +1018,8 @@
   <string name="photo">照片</string>
   <string name="pin_chat">置頂聊天</string>
   <string name="pinned_chats">置頂對話</string>
-  <string name="placeholder_battery_level">電池電量</string>
   <string name="placeholder_char">助手名稱</string>
   <string name="placeholder_current_date">日期</string>
-  <string name="placeholder_current_datetime">日期和時間</string>
-  <string name="placeholder_current_time">時間</string>
   <string name="placeholder_device_info">設備資訊</string>
   <string name="placeholder_locale">語言環境</string>
   <string name="placeholder_model_id">模型ID</string>
@@ -1109,7 +1100,7 @@
   <string name="reasoning_off">關閉</string>
   <string name="reasoning_off_desc">關閉推理功能，模型將直接回答問題。</string>
   <string name="reasoning_picker_hint">並非所有模型都支援深度調整。請參閱模型與提供者文件。</string>
-  <string name="reasoning_picker_title">調整模型思考深度</string>
+  <string name="reasoning_picker_title">調整思考深度</string>
   <string name="reasoning_xhigh">超高</string>
   <string name="regenerate">重新生成</string>
   <string name="regenerate_confirm_message">您確定要重新產生這則訊息嗎？</string>
@@ -1139,7 +1130,7 @@
   <string name="safe_mode_crash_report">當機報告</string>
   <string name="safe_mode_current_assistant">目前助理：%s</string>
   <string name="safe_mode_default_assistant">預設助理</string>
-  <string name="safe_mode_description">應用程式在上次啟動時崩潰。您可以切換到其他助理來解決此問題。</string>
+  <string name="safe_mode_description">應用程式在上次啟動時崩潰。</string>
   <string name="safe_mode_switch_assistant">切換助理</string>
   <string name="safe_mode_title">安全模式</string>
   <string name="search_ability_scrape">爬取</string>
@@ -1185,7 +1176,7 @@
   <string name="send">發送</string>
   <string name="setting_asr_configure_api_key">API 金鑰</string>
   <string name="setting_asr_configure_dashscope_api_key_desc">DashScope API 金鑰</string>
-  <string name="setting_asr_configure_dashscope_vad_desc">伺服器 VAD 靈敏度，設為 0 可停用 VAD</string>
+  <string name="setting_asr_configure_dashscope_vad_desc">伺服器端 VAD 偵測閾值。建議值：0.0；範圍：-1 到 1。</string>
   <string name="setting_asr_configure_dashscope_websocket_desc">DashScope 即時 websocket 端點</string>
   <string name="setting_asr_configure_language">語言</string>
   <string name="setting_asr_configure_language_code_desc">選填的語言代碼，例如 zh-CN、en-US、ja-JP</string>
@@ -1341,8 +1332,6 @@
   <string name="setting_display_page_title">顯示設定</string>
   <string name="setting_display_page_tts_only_read_quoted_desc">啟用後，TTS 只會朗讀引號內的內容</string>
   <string name="setting_display_page_tts_only_read_quoted_title">僅朗讀引用的 TTS 內容</string>
-  <string name="setting_display_page_use_app_icon_style_loading_indicator_desc">使用應用程式圖示動畫取代預設的圓形載入指示器</string>
-  <string name="setting_display_page_use_app_icon_style_loading_indicator_title">使用 APP 圖示風格的載入指示器</string>
   <string name="setting_display_page_volume_key_scroll_desc">使用音量鍵捲動頁面，適合電子墨水螢幕</string>
   <string name="setting_display_page_volume_key_scroll_ratio">捲動幅度</string>
   <string name="setting_display_page_volume_key_scroll_title">音量鍵翻頁</string>
@@ -1463,7 +1452,7 @@
   <string name="setting_page_built_in_tools_search_desc">啟用 Google 搜尋整合</string>
   <string name="setting_page_built_in_tools_url_context">URL 上下文</string>
   <string name="setting_page_built_in_tools_url_context_desc">啟用 URL 內容處理</string>
-  <string name="setting_page_chat_storage">聊天記錄儲存</string>
+  <string name="setting_page_chat_storage">儲存空間管理</string>
   <string name="setting_page_chat_storage_desc">%1$d 個檔案，%2$.2f MB</string>
   <string name="setting_page_code_display_settings">程式碼顯示</string>
   <string name="setting_page_color_mode">顏色模式</string>
@@ -1719,7 +1708,6 @@
   <string name="setting_provider_page_api_key">API Key</string>
   <string name="setting_provider_page_api_path">API 路徑</string>
   <string name="setting_provider_page_avaliable_models">可用模型</string>
-  <string name="setting_provider_page_balance_api_path">餘額 API 路徑</string>
   <string name="setting_provider_page_balance_info">取得帳戶餘額</string>
   <string name="setting_provider_page_balance_json_key">結果 JSON 鍵值</string>
   <string name="setting_provider_page_basic_settings">基本設定</string>
@@ -1773,9 +1761,9 @@
   <string name="setting_provider_page_response_api_warning">Response API是OpenAI新一代API，大部分提供商並不支持，如果你不知道這是什麼，不要開啟</string>
   <string name="setting_provider_page_save">保存</string>
   <string name="setting_provider_page_save_success">保存成功</string>
-  <string name="setting_provider_page_scan_error">錯誤: %s</string>
   <string name="setting_provider_page_scan_qr_code">掃描二維碼</string>
   <string name="setting_provider_page_search_providers">搜尋提供者</string>
+  <string name="setting_provider_page_recommend">推薦提供者</string>
   <string name="setting_provider_page_select_all">全選 (%1$d)</string>
   <string name="setting_provider_page_select_from_gallery">從相簿選擇</string>
   <string name="setting_provider_page_service_account_email">服務帳戶郵箱</string>
@@ -1836,7 +1824,11 @@
   <string name="setting_tts_page_provider_type">提供商類型</string>
   <string name="setting_tts_page_provider_type_description">選擇TTS提供商類型</string>
   <string name="setting_tts_page_selected">已選擇</string>
+  <string name="setting_tts_page_similarity_boost">相似度增強</string>
+  <string name="setting_tts_page_similarity_boost_description">控制語音與原始聲音的匹配程度（0.0 - 1.0）</string>
   <string name="setting_tts_page_speech_rate">語音速度</string>
+  <string name="setting_tts_page_stability">穩定度</string>
+  <string name="setting_tts_page_stability_description">控制語音的穩定度（0.0 - 1.0，越低越有表現力）</string>
   <string name="setting_tts_page_speech_rate_description">控制語音播放速度 (0.1 - 3.0，1.0為正常速度)</string>
   <string name="setting_tts_page_speed">語速</string>
   <string name="setting_tts_page_speed_description">語音合成速度 (0.25 - 4.0)</string>
@@ -2032,6 +2024,7 @@
   <string name="text_area_save">儲存</string>
   <string name="theme_name_autumn">秋葉黃</string>
   <string name="theme_name_black">中性黑</string>
+  <string name="theme_name_minimal">極簡白</string>
   <string name="theme_name_ocean">海灣藍</string>
   <string name="theme_name_sakura">櫻花粉</string>
   <string name="theme_name_spring">原野綠</string>

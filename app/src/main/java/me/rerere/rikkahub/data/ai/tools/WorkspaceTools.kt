@@ -1,8 +1,8 @@
 package me.rerere.rikkahub.data.ai.tools
 
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
@@ -14,13 +14,16 @@ import me.rerere.ai.ui.toMetadata
 import me.rerere.rikkahub.data.files.FilesManager
 import me.rerere.rikkahub.data.files.ImageFormatDetector
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
+import me.rerere.rikkahub.service.BackgroundShellManager
+import me.rerere.rikkahub.service.BackgroundShellTask
 import me.rerere.rikkahub.utils.generateUnifiedDiff
-import me.rerere.workspace.WorkspaceCommandResult
+import me.rerere.workspace.WorkspaceCapabilities
 import me.rerere.workspace.WorkspaceFileEntry
+import me.rerere.workspace.WorkspaceLayout
 import me.rerere.workspace.WorkspaceManager
-import me.rerere.workspace.WorkspaceStorageArea
 import org.koin.java.KoinJavaComponent.getKoin
 import java.io.ByteArrayOutputStream
+import kotlin.uuid.Uuid
 
 private const val SHELL_TIMEOUT_MAX_SECONDS = 600L
 private const val MAX_READ_FILE_BYTES = 8L * 1024 * 1024
@@ -39,6 +42,9 @@ val WorkspaceToolDefaultApprovals: Map<String, Boolean> = mapOf(
     "workspace_shell" to true,
 )
 
+/** 直接写文件的工具, 只在支持 [WorkspaceCapabilities.fileWriteTools] 的工作区提供 */
+val WorkspaceFileWriteToolNames: Set<String> = setOf("workspace_write_file", "workspace_edit_file")
+
 fun resolveWorkspaceToolApproval(name: String, overrides: Map<String, Boolean>): Boolean =
     overrides[name] ?: WorkspaceToolDefaultApprovals[name] ?: false
 
@@ -49,10 +55,16 @@ suspend fun createWorkspaceTools(
     allowSharedStorage: Boolean = false,
 ): List<Tool> {
     if (workspaceId.isNullOrBlank()) return emptyList()
-    val approvalOverrides = workspaceRepository.getById(workspaceId)?.toolApprovalOverrides().orEmpty()
+    val layout = workspaceRepository.layout(workspaceId) ?: return emptyList()
+    val workspace = workspaceRepository.getById(workspaceId) ?: return emptyList()
+    val approvalOverrides = workspace.toolApprovalOverrides()
     fun needsApproval(name: String) = resolveWorkspaceToolApproval(name, approvalOverrides)
 
-    val shellCwd = cwd?.removePrefix("/workspace/")?.removePrefix("/workspace")
+    val shellCwd = cwd?.let(layout::relativeToWorkspace)
+    // 后台命令按会话归属, 没有会话时不提供
+    val background = backgroundShellManager
+        ?.takeIf { workspace.capabilities().backgroundShell }
+        ?.let { manager -> conversationId?.let { BackgroundShell(manager, it) } }
 
     return listOf(
         createReadFileTool(workspaceId, ::needsApproval, workspaceRepository, allowSharedStorage),
@@ -70,6 +82,7 @@ suspend fun createWorkspaceTools(
 
 private fun createReadFileTool(
     workspaceId: String,
+    layout: WorkspaceLayout,
     needsApproval: (String) -> Boolean,
     workspaceRepository: WorkspaceRepository,
     allowSharedStorage: Boolean,
@@ -85,7 +98,7 @@ private fun createReadFileTool(
     parameters = {
         InputSchema.Obj(
             properties = buildJsonObject {
-                putPathProperty(required = true)
+                putPathProperty(layout, required = true)
             },
             required = listOf("path"),
         )
@@ -99,6 +112,7 @@ private fun createReadFileTool(
 
 private fun createWriteFileTool(
     workspaceId: String,
+    layout: WorkspaceLayout,
     needsApproval: (String) -> Boolean,
     workspaceRepository: WorkspaceRepository,
     allowSharedStorage: Boolean,
@@ -112,7 +126,7 @@ private fun createWriteFileTool(
     parameters = {
         InputSchema.Obj(
             properties = buildJsonObject {
-                putPathProperty(required = true)
+                putPathProperty(layout, required = true)
                 put("text", buildJsonObject {
                     put("type", "string")
                     put("description", "UTF-8 text content to write")
@@ -125,7 +139,7 @@ private fun createWriteFileTool(
             required = listOf("path", "text"),
         )
     },
-    needsApproval = { needsApproval("workspace_write_file") || it.pathOutsideWorkspace("path") },
+    needsApproval = { needsApproval("workspace_write_file") || it.pathOutsideWritableRoots(layout, "path") },
     execute = {
         val params = it.jsonObject
         val path = params.absolutePath("path")
@@ -144,6 +158,7 @@ private fun createWriteFileTool(
 
 private fun createEditFileTool(
     workspaceId: String,
+    layout: WorkspaceLayout,
     needsApproval: (String) -> Boolean,
     workspaceRepository: WorkspaceRepository,
     allowSharedStorage: Boolean,
@@ -159,7 +174,7 @@ private fun createEditFileTool(
     parameters = {
         InputSchema.Obj(
             properties = buildJsonObject {
-                putPathProperty(required = true)
+                putPathProperty(layout, required = true)
                 put("old_text", buildJsonObject {
                     put("type", "string")
                     put("description", "Exact text to replace")
@@ -176,7 +191,7 @@ private fun createEditFileTool(
             required = listOf("path", "old_text", "new_text"),
         )
     },
-    needsApproval = { needsApproval("workspace_edit_file") || it.pathOutsideWorkspace("path") },
+    needsApproval = { needsApproval("workspace_edit_file") || it.pathOutsideWritableRoots(layout, "path") },
     execute = {
         val params = it.jsonObject
         val path = params.absolutePath("path")
@@ -216,8 +231,11 @@ private fun createEditFileTool(
     },
 )
 
+private class BackgroundShell(val manager: BackgroundShellManager, val conversationId: Uuid)
+
 private fun createShellTool(
     workspaceId: String,
+    layout: WorkspaceLayout,
     needsApproval: (String) -> Boolean,
     workspaceRepository: WorkspaceRepository,
     defaultCwd: String? = null,
@@ -236,6 +254,12 @@ private fun createShellTool(
         if (!defaultCwd.isNullOrBlank()) {
             append("Defaults to '$defaultCwd'. ")
         }
+        if (background != null) {
+            append(
+                "Set run_in_background for long-running commands such as dev servers, watchers or long builds; " +
+                    "processes left running with `&` are killed when the command returns. "
+            )
+        }
         append("Requires Rootfs to be installed and ready.")
     },
     parameters = {
@@ -244,6 +268,14 @@ private fun createShellTool(
                 put("command", buildJsonObject {
                     put("type", "string")
                     put("description", "Shell command to run")
+                })
+                put("description", buildJsonObject {
+                    put("type", "string")
+                    put(
+                        "description",
+                        "Clear, concise description of what this command does in active voice, usually 5-10 words, " +
+                            "written in the user's language. It is shown to the user in place of the raw command."
+                    )
                 })
                 put("cwd", buildJsonObject {
                     put("type", "string")
@@ -260,9 +292,23 @@ private fun createShellTool(
                     put("type", "integer")
                     put(
                         "description",
-                        "Command timeout in seconds. Defaults to 30, max $SHELL_TIMEOUT_MAX_SECONDS."
+                        buildString {
+                            append("Command timeout in seconds. Defaults to 30, max $SHELL_TIMEOUT_MAX_SECONDS.")
+                            if (background != null) append(" Ignored when running in the background.")
+                        }
                     )
                 })
+                if (background != null) {
+                    put("run_in_background", buildJsonObject {
+                        put("type", "boolean")
+                        put(
+                            "description",
+                            "Start the command in the background and return a task id immediately instead of waiting for it. " +
+                                "You will be notified with its exit code and the last lines of its output when it finishes, so do not poll it. " +
+                                "Use workspace_shell_output to check on it earlier and workspace_shell_kill to stop it. Defaults to false."
+                        )
+                    })
+                }
             },
             required = listOf("command"),
         )
@@ -286,17 +332,46 @@ private fun createShellTool(
         )
         listOf(
             UIMessagePart.Text(
-                buildJsonObject {
-                    put("exitCode", result.exitCode)
-                    put("stdout", result.stdout)
-                    put("stderr", result.stderr)
-                    put("timedOut", result.timedOut)
-                    if (result.truncated) put("truncated", true)
+                result.task.toJson {
+                    put("output", result.output)
+                    if (result.skippedBytes > 0) {
+                        put("skippedBytes", result.skippedBytes)
+                        put("note", "Earlier output was omitted. The full log is at ${result.task.logPath}.")
+                    }
                 }.toString()
             )
         )
     },
 )
+
+private fun createShellKillTool(background: BackgroundShell) = Tool(
+    name = "workspace_shell_kill",
+    description = "Stop a background command started by workspace_shell with run_in_background, together with every process it started.",
+    parameters = {
+        InputSchema.Obj(
+            properties = buildJsonObject {
+                put("task_id", buildJsonObject {
+                    put("type", "string")
+                    put("description", "Task id returned by workspace_shell")
+                })
+            },
+            required = listOf("task_id"),
+        )
+    },
+    execute = {
+        val taskId = it.jsonObject.string("task_id") ?: error("task_id is required")
+        val task = background.manager.kill(background.conversationId, taskId)
+        listOf(UIMessagePart.Text(task.toJson().toString()))
+    },
+)
+
+private fun BackgroundShellTask.toJson(extra: JsonObjectBuilder.() -> Unit = {}) = buildJsonObject {
+    put("taskId", id)
+    put("status", status.name.lowercase())
+    exitCode?.let { put("exitCode", it) }
+    put("logPath", logPath)
+    extra()
+}
 
 private fun kotlinx.serialization.json.JsonObject.string(name: String): String? =
     this[name]?.jsonPrimitive?.contentOrNull
@@ -484,33 +559,24 @@ private fun kotlinx.serialization.json.JsonObject.absolutePath(name: String): St
     return path
 }
 
-private fun kotlinx.serialization.json.JsonElement.pathOutsideWorkspace(name: String): Boolean =
+// 免强制审批的可写安全区由工作区后端给出, 本地为工作区文件目录、临时目录和技能目录
+private fun kotlinx.serialization.json.JsonElement.pathOutsideWritableRoots(
+    layout: WorkspaceLayout,
+    name: String,
+): Boolean =
     runCatching {
-        jsonObject.absolutePath(name).isOutsideWorkspace()
+        !layout.isWritable(jsonObject.absolutePath(name))
     }.getOrDefault(true)
 
-private fun String.isOutsideWorkspace(): Boolean {
-    val normalized = trimEnd('/').ifBlank { "/" }
-    return normalized != "/workspace" && !normalized.startsWith("/workspace/")
-}
-
-private fun String.rootfsName(): String =
-    trimEnd('/').substringAfterLast('/').ifBlank { "/" }
-
-private fun String.shellQuote(): String =
-    "'" + replace("'", "'\"'\"'") + "'"
-
-private fun Boolean.shellFlag(): Int = if (this) 1 else 0
-
-private fun JsonObjectBuilder.putPathProperty(required: Boolean) {
+private fun JsonObjectBuilder.putPathProperty(layout: WorkspaceLayout, required: Boolean) {
     put("path", buildJsonObject {
         put("type", "string")
         put(
             "description",
             if (required) {
-                "Absolute path inside Rootfs. Use /workspace for the workspace files area."
+                "Absolute path inside Rootfs. Use ${layout.workspaceDir} for the workspace files area."
             } else {
-                "Optional absolute path inside Rootfs. Use /workspace for the workspace files area."
+                "Optional absolute path inside Rootfs. Use ${layout.workspaceDir} for the workspace files area."
             }
         )
     })

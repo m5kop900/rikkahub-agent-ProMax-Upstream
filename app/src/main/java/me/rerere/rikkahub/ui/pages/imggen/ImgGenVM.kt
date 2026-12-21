@@ -14,14 +14,15 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import me.rerere.ai.provider.ImageEditParams
 import me.rerere.ai.provider.ImageGenerationParams
 import me.rerere.ai.provider.ProviderManager
-import me.rerere.ai.ui.ImageAspectRatio
+import me.rerere.ai.ui.ImageGenSize
 import me.rerere.ai.ui.ImageGenerationItem
 import me.rerere.common.android.appTempFolder
 import me.rerere.rikkahub.data.datastore.SettingsStore
@@ -44,7 +45,14 @@ data class GeneratedImage(
 
 private fun GenMediaEntity.toGeneratedImage(filesManager: FilesManager): GeneratedImage {
     val imagesDir = filesManager.getImagesDir()
-    val fullPath = File(imagesDir, this.path.removePrefix("images/")).absolutePath
+    val name = this.path.removePrefix("images/")
+    val file = File(imagesDir, name)
+    // 旧版本直接把含 "/" 的模型名拼进文件名，图片实际落在子目录里，而记录只存了最后一段
+    val fullPath = if (file.exists() || '/' !in modelId) {
+        file.absolutePath
+    } else {
+        File(imagesDir, "${createAt}_${modelId.substringBeforeLast('/')}/$name").absolutePath
+    }
 
     return GeneratedImage(
         id = this.id,
@@ -54,6 +62,9 @@ private fun GenMediaEntity.toGeneratedImage(filesManager: FilesManager): Generat
         model = this.modelId
     )
 }
+
+// 模型名可能含 "/"（如 OpenRouter 的 vendor/model），直接拼进文件名会变成子目录
+private fun String.toFileNamePart(): String = replace(Regex("""[\\/:*?"<>|]"""), "_")
 
 class ImgGenVM(
     context: Application,
@@ -68,8 +79,8 @@ class ImgGenVM(
     private val _numberOfImages = MutableStateFlow(1)
     val numberOfImages: StateFlow<Int> = _numberOfImages
 
-    private val _aspectRatio = MutableStateFlow(ImageAspectRatio.SQUARE)
-    val aspectRatio: StateFlow<ImageAspectRatio> = _aspectRatio
+    private val _size = MutableStateFlow(ImageGenSize.AUTO.value)
+    val size: StateFlow<String> = _size
 
     private val _isGenerating = MutableStateFlow(false)
     val isGenerating: StateFlow<Boolean> = _isGenerating
@@ -102,8 +113,8 @@ class ImgGenVM(
         _numberOfImages.value = count.coerceIn(1, 4)
     }
 
-    fun updateAspectRatio(aspectRatio: ImageAspectRatio) {
-        _aspectRatio.value = aspectRatio
+    fun updateSize(size: String) {
+        _size.value = size
     }
 
     fun addReferenceImages(paths: List<String>) {
@@ -142,28 +153,25 @@ class ImgGenVM(
                 _error.value = null
                 _currentGeneratedImages.value = emptyList()
 
-                val settings = settingsStore.settingsFlow.first()
+                val settings = settingsStore.awaitLoaded()
                 val model = settings.findModelById(settings.imageGenerationModelId)
                     ?: throw IllegalStateException("No model selected")
 
                 val provider = model.findProvider(settings.providers)
                     ?: throw IllegalStateException("Provider not found")
 
-                val providerSetting = settings.providers.find { it.id == provider.id }
-                    ?: throw IllegalStateException("Provider setting not found")
-
                 val requestPrompt = _prompt.value
                 val params = ImageGenerationParams(
                     model = model,
                     prompt = requestPrompt,
                     numOfImages = _numberOfImages.value,
-                    aspectRatio = _aspectRatio.value,
+                    size = _size.value,
                     customHeaders = model.customHeaders,
                     customBody = model.customBodies
                 )
 
                 val images = providerManager.getProviderByType(provider)
-                    .generateImage(providerSetting, params)
+                    .generateImage(provider, params)
 
                 collectImageGeneration(
                     images = images,
@@ -189,15 +197,12 @@ class ImgGenVM(
                 _error.value = null
                 _currentGeneratedImages.value = emptyList()
 
-                val settings = settingsStore.settingsFlow.first()
+                val settings = settingsStore.awaitLoaded()
                 val model = settings.findModelById(settings.imageGenerationModelId)
                     ?: throw IllegalStateException("No model selected")
 
                 val provider = model.findProvider(settings.providers)
                     ?: throw IllegalStateException("Provider not found")
-
-                val providerSetting = settings.providers.find { it.id == provider.id }
-                    ?: throw IllegalStateException("Provider setting not found")
 
                 val requestPrompt = _prompt.value
                 val sourceImages = _referenceImages.value
@@ -206,13 +211,13 @@ class ImgGenVM(
                     prompt = requestPrompt,
                     images = sourceImages,
                     numOfImages = _numberOfImages.value,
-                    aspectRatio = _aspectRatio.value,
+                    size = _size.value,
                     customHeaders = model.customHeaders,
                     customBody = model.customBodies
                 )
 
                 val images = providerManager.getProviderByType(provider)
-                    .editImage(providerSetting, params)
+                    .editImage(provider, params)
 
                 collectImageGeneration(
                     images = images,
@@ -294,7 +299,10 @@ class ImgGenVM(
         index: Int,
     ): File {
         val timestamp = System.currentTimeMillis()
-        val imageFile = File(getApplication<Application>().appTempFolder, "imggen_${timestamp}_${modelName}_$index.png")
+        val imageFile = File(
+            getApplication<Application>().appTempFolder,
+            "imggen_${timestamp}_${modelName.toFileNamePart()}_$index.png"
+        )
         return filesManager.createImageFileFromBase64(item.data, imageFile.absolutePath)
     }
 
@@ -309,7 +317,7 @@ class ImgGenVM(
         val imagesDir = filesManager.getImagesDir()
 
         val timestamp = System.currentTimeMillis()
-        val filename = "${timestamp}_${modelName}_$index.png"
+        val filename = "${timestamp}_${modelName.toFileNamePart()}_$index.png"
         val imageFile = File(imagesDir, filename)
 
         val createdFile = filesManager.createImageFileFromBase64(item.data, imageFile.absolutePath)
@@ -346,6 +354,23 @@ class ImgGenVM(
             }
         }
     }
+
+    suspend fun deleteImages(images: List<GeneratedImage>): List<GeneratedImage> =
+        withContext(Dispatchers.IO) {
+            images.filter { image ->
+                try {
+                    val file = File(image.filePath)
+                    check(!file.exists() || file.delete()) { "Failed to delete image file" }
+                    genMediaRepository.deleteMedia(image.id)
+                    false
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.e(TAG, "Failed to delete image ${image.id}", e)
+                    true
+                }
+            }
+        }
 
     private fun deleteReferenceFiles(paths: List<String>) {
         viewModelScope.launch {

@@ -87,10 +87,6 @@
   <string name="assistant_extensions_page_empty_skills">Навыки отсутствуют, установите один в Extensions</string>
   <string name="assistant_extensions_page_goto_extensions">Перейти к расширениям</string>
   <string name="assistant_extensions_page_goto_prompts">Перейти к подсказкам</string>
-  <string name="assistant_extensions_page_tab_lorebooks">Лорбуки</string>
-  <string name="assistant_extensions_page_tab_mode_injections">Внедрения режима</string>
-  <string name="assistant_extensions_page_tab_quick_messages">Быстрые сообщения</string>
-  <string name="assistant_extensions_page_tab_skills">Навыки</string>
   <string name="assistant_extensions_page_title">Расширения</string>
   <string name="assistant_importer_import_failed">Импорт не удался</string>
   <string name="assistant_importer_import_tavern_json">Импортировать карточку персонажа Tavern (JSON)</string>
@@ -114,7 +110,6 @@
   <string name="assistant_page_background_opacity">Прозрачность фона</string>
   <string name="assistant_page_background_opacity_desc">Настройте видимость фонового изображения чата</string>
   <string name="assistant_page_background_opacity_value">Прозрачность: %1$d%%</string>
-  <string name="assistant_page_background_set">Фоновое изображение установлено</string>
   <string name="assistant_page_balanced">Сбалансированный</string>
   <string name="assistant_page_body_key">Ключ тела</string>
   <string name="assistant_page_body_value">Значение тела (JSON)</string>
@@ -301,7 +296,7 @@
   <string name="assistant_page_max_tokens_no_token_limit">Без ограничения токенов</string>
   <string name="assistant_page_memory">Память</string>
   <string name="assistant_page_memory_count">Память: %d</string>
-  <string name="assistant_page_memory_desc">Когда память включена, модель будет стараться активно записывать вашу информацию во время разговоров и использовать её в последующих беседах. Для работы этой функции модель должна поддерживать вызовы инструментов</string>
+  <string name="assistant_page_memory_desc">Когда память включена, ассистент запоминает, что вы ему сообщаете, и использует это в последующих диалогах. Воспоминания упорядочиваются в фоновом режиме, когда чат приостанавливается. Для корректной работы этой функции модель должна поддерживать вызовы инструментов.</string>
   <string name="assistant_page_message_template">Шаблон содержимого сообщения</string>
   <string name="assistant_page_message_template_desc">Управляет форматом содержимого сообщений чата перед отправкой в LLM, обычно изменять не требуется</string>
   <string name="assistant_page_message_template_missing_message">Шаблон не содержит {{ message }}, сообщения пользователя не будут отправлены</string>
@@ -312,7 +307,7 @@
   <string name="assistant_page_quick_message_title">Заголовок</string>
   <string name="assistant_page_quick_messages">Быстрые сообщения</string>
   <string name="assistant_page_recent_chats">Справка: недавние чаты</string>
-  <string name="assistant_page_recent_chats_desc">При включении ассистент будет использовать недавнюю историю чатов для более контекстуальных ответов</string>
+  <string name="assistant_page_recent_chats_desc">Когда включено, позволяет ассистенту искать релевантную информацию в предыдущих разговорах.</string>
   <string name="assistant_page_regex_affecting_scopes">Области действия:</string>
   <string name="assistant_page_regex_desc">Задайте шаблоны регулярных выражений для преобразования сообщений перед отправкой/получением</string>
   <string name="assistant_page_regex_find_regex">Найти регулярное выражение</string>
@@ -484,7 +479,7 @@
   <string name="chat_message_tool_search_web">Поиск в интернете: %1$s</string>
   <string name="chat_message_tool_submit">Отправить</string>
   <string name="chat_page_cancel">Отмена</string>
-  <string name="chat_page_check_title_model_settings">Проверьте настройки модели заголовков</string>
+  <string name="chat_page_check_fast_model_settings">Проверьте настройки быстрой модели</string>
   <string name="chat_page_clear_all_errors">Очистить всё</string>
   <string name="chat_page_compress_additional_prompt">Дополнительные инструкции (по желанию)</string>
   <string name="chat_page_compress_additional_prompt_hint">Укажите, что сохранить или на чём сосредоточиться</string>
@@ -687,7 +682,6 @@
   <string name="gnss_diagnostic_state_unavailable">НЕДОСТУПНО</string>
   <string name="gnss_diagnostic_title">Автономная проверка GNSS / BeiDou</string>
   <string name="history_page_cancel">Отмена</string>
-  <string name="history_page_conversation_deleted">Беседа удалена</string>
   <string name="history_page_delete">Удалить</string>
   <string name="history_page_delete_all">Удалить все</string>
   <string name="history_page_delete_all_confirmation">Вы уверены, что хотите удалить все диалоги? Это действие нельзя отменить.</string>
@@ -1014,7 +1008,7 @@
   <string name="permission_diaog_title">Запрос разрешения</string>
   <string name="permission_go_to_settings">Перейти в настройки приложения</string>
   <string name="permission_local_network">Локальная сеть</string>
-  <string name="permission_local_network_desc">Разрешить устройствам в той же локальной сети доступ к веб-серверу</string>
+  <string name="permission_local_network_desc">Необходимо для подключения к собственным сервисам в локальной сети и для доступа других устройств к веб-серверу</string>
   <string name="permission_microphone">Микрофон</string>
   <string name="permission_microphone_desc">Для распознавания речи требуется разрешение на использование микрофона</string>
   <string name="permission_notification">Уведомление</string>
@@ -1024,11 +1018,8 @@
   <string name="photo">Фото</string>
   <string name="pin_chat">Закрепить чат</string>
   <string name="pinned_chats">Закреплённые чаты</string>
-  <string name="placeholder_battery_level">Уровень заряда</string>
   <string name="placeholder_char">Имя ассистента</string>
   <string name="placeholder_current_date">Дата</string>
-  <string name="placeholder_current_datetime">Дата и время</string>
-  <string name="placeholder_current_time">Время</string>
   <string name="placeholder_device_info">Информация об устройстве</string>
   <string name="placeholder_locale">Язык</string>
   <string name="placeholder_model_id">ID модели</string>
@@ -1109,7 +1100,7 @@
   <string name="reasoning_off">Выключено</string>
   <string name="reasoning_off_desc">Отключить функцию обоснования, модель будет отвечать на вопросы напрямую.</string>
   <string name="reasoning_picker_hint">Не все модели поддерживают настройку глубины. См. документацию модели и провайдера.</string>
-  <string name="reasoning_picker_title">Настроить глубину мышления модели</string>
+  <string name="reasoning_picker_title">Настройка глубины мышления</string>
   <string name="reasoning_xhigh">Очень высокий</string>
   <string name="regenerate">Сгенерировать заново</string>
   <string name="regenerate_confirm_message">Вы уверены, что хотите перегенерировать это сообщение?</string>
@@ -1139,7 +1130,7 @@
   <string name="safe_mode_crash_report">Отчёт о сбое</string>
   <string name="safe_mode_current_assistant">Текущий ассистент: %s</string>
   <string name="safe_mode_default_assistant">Ассистент по умолчанию</string>
-  <string name="safe_mode_description">При последнем запуске приложение завершилось с ошибкой. Вы можете переключиться на другого ассистента, чтобы решить проблему.</string>
+  <string name="safe_mode_description">При последнем запуске приложение завершилось с ошибкой.</string>
   <string name="safe_mode_switch_assistant">Переключить помощника</string>
   <string name="safe_mode_title">Безопасный режим</string>
   <string name="search_ability_scrape">Собрать</string>
@@ -1185,7 +1176,7 @@
   <string name="send">Отправить</string>
   <string name="setting_asr_configure_api_key">Ключ API</string>
   <string name="setting_asr_configure_dashscope_api_key_desc">Ключ API DashScope</string>
-  <string name="setting_asr_configure_dashscope_vad_desc">Чувствительность VAD на сервере, установите 0 для отключения VAD</string>
+  <string name="setting_asr_configure_dashscope_vad_desc">Серверный порог обнаружения VAD. Рекомендуемое значение: 0.0; диапазон: от -1 до 1.</string>
   <string name="setting_asr_configure_dashscope_websocket_desc">Конечная точка веб-сокета DashScope в реальном времени</string>
   <string name="setting_asr_configure_language">Язык</string>
   <string name="setting_asr_configure_language_code_desc">Необязательный код языка, например zh-CN, en-US, ja-JP</string>
@@ -1341,8 +1332,6 @@
   <string name="setting_display_page_title">Настройки отображения</string>
   <string name="setting_display_page_tts_only_read_quoted_desc">Если включено, TTS читает только текст в кавычках</string>
   <string name="setting_display_page_tts_only_read_quoted_title">TTS читать только цитированный контент</string>
-  <string name="setting_display_page_use_app_icon_style_loading_indicator_desc">Использовать анимированный значок приложения вместо стандартного круглого индикатора загрузки</string>
-  <string name="setting_display_page_use_app_icon_style_loading_indicator_title">Использовать индикатор загрузки в стиле значка приложения</string>
   <string name="setting_display_page_volume_key_scroll_desc">Прокрутка страниц клавишами громкости, идеально для экранов электронных чернил</string>
   <string name="setting_display_page_volume_key_scroll_ratio">Величина прокрутки</string>
   <string name="setting_display_page_volume_key_scroll_title">Прокрутка страниц клавишами громкости</string>
@@ -1463,7 +1452,7 @@
   <string name="setting_page_built_in_tools_search_desc">Включить интеграцию с Google Поиском</string>
   <string name="setting_page_built_in_tools_url_context">Контекст URL</string>
   <string name="setting_page_built_in_tools_url_context_desc">Включить обработку содержимого по URL</string>
-  <string name="setting_page_chat_storage">Хранилище чатов</string>
+  <string name="setting_page_chat_storage">Управление хранилищем</string>
   <string name="setting_page_chat_storage_desc">%1$d файлов, %2$.2f МБ</string>
   <string name="setting_page_code_display_settings">Отображение кода</string>
   <string name="setting_page_color_mode">Цветовая схема</string>
@@ -1721,7 +1710,6 @@
   <string name="setting_provider_page_api_key">Ключ API</string>
   <string name="setting_provider_page_api_path">Путь API</string>
   <string name="setting_provider_page_avaliable_models">Доступные модели</string>
-  <string name="setting_provider_page_balance_api_path">Путь API баланса</string>
   <string name="setting_provider_page_balance_info">Получить баланс аккаунта</string>
   <string name="setting_provider_page_balance_json_key">Ключ результата JSON</string>
   <string name="setting_provider_page_basic_settings">Основные настройки</string>
@@ -1775,9 +1763,9 @@
   <string name="setting_provider_page_response_api_warning">Response API — это новое поколение API от OpenAI. Большинство поставщиков его не поддерживают. Если вы не знаете, что это такое, не включайте его.</string>
   <string name="setting_provider_page_save">Сохранить</string>
   <string name="setting_provider_page_save_success">Сохранено успешно</string>
-  <string name="setting_provider_page_scan_error">Ошибка: %s</string>
   <string name="setting_provider_page_scan_qr_code">Сканировать QR-код</string>
   <string name="setting_provider_page_search_providers">Поиск поставщиков</string>
+  <string name="setting_provider_page_recommend">Рекомендуемые поставщики</string>
   <string name="setting_provider_page_select_all">Выбрать все (%1$d)</string>
   <string name="setting_provider_page_select_from_gallery">Выбрать из галереи</string>
   <string name="setting_provider_page_service_account_email">Электронная почта служебной учётной записи</string>
@@ -1838,7 +1826,11 @@
   <string name="setting_tts_page_provider_type">Тип поставщика</string>
   <string name="setting_tts_page_provider_type_description">Выберите тип поставщика TTS</string>
   <string name="setting_tts_page_selected">Выбрано</string>
+  <string name="setting_tts_page_similarity_boost">Усиление схожести</string>
+  <string name="setting_tts_page_similarity_boost_description">Управление степенью совпадения голоса с оригиналом (0.0 - 1.0)</string>
   <string name="setting_tts_page_speech_rate">Скорость речи</string>
+  <string name="setting_tts_page_stability">Стабильность</string>
+  <string name="setting_tts_page_stability_description">Контроль стабильности голоса (0.0 - 1.0, ниже — выразительнее)</string>
   <string name="setting_tts_page_speech_rate_description">Управление скоростью речи (0,1–3,0, 1,0 — нормальная скорость)</string>
   <string name="setting_tts_page_speed">Скорость</string>
   <string name="setting_tts_page_speed_description">Скорость речи (0,25–4,0)</string>
@@ -2034,6 +2026,7 @@
   <string name="text_area_save">Сохранить</string>
   <string name="theme_name_autumn">Осенний жёлтый</string>
   <string name="theme_name_black">Нейтральный чёрный</string>
+  <string name="theme_name_minimal">Минималистичный белый</string>
   <string name="theme_name_ocean">Океанический синий</string>
   <string name="theme_name_sakura">Сакура Розовый</string>
   <string name="theme_name_spring">Луговой зелёный</string>

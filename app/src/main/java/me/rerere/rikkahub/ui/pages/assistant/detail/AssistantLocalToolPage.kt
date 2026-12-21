@@ -7,6 +7,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -18,7 +20,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
@@ -32,6 +33,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -86,7 +88,7 @@ fun AssistantLocalToolPage(id: String) {
         containerColor = CustomColors.topBarColors.containerColor,
     ) { innerPadding ->
         AssistantLocalToolContent(
-            modifier = Modifier.padding(innerPadding),
+            innerPadding = innerPadding,
             assistant = assistant,
             onUpdate = { vm.update(it) },
             // Transform-based path used by the per-tool toggles. Each tap runs inside
@@ -101,11 +103,49 @@ fun AssistantLocalToolPage(id: String) {
 
 @Composable
 private fun AssistantLocalToolContent(
-    modifier: Modifier = Modifier,
+    innerPadding: PaddingValues,
     assistant: Assistant,
     onUpdate: (Assistant) -> Unit,
     onUpdateAssistant: ((Assistant) -> Assistant) -> Unit,
 ) {
+    val context = LocalContext.current
+    val toaster = LocalToaster.current
+    val navController = LocalNavController.current
+    val settingsStore: SettingsStore = koinInject()
+    val phoneUseManager: PhoneUseManager = koinInject()
+    val phoneUseServiceOn = phoneUseManager.controller.collectAsStateWithLifecycle().value != null
+    // 系统设置里勾选着但服务没连上：被系统停掉了，要关掉重开。从系统设置回来时重新读
+    var phoneUseCheckedInSystem by remember { mutableStateOf(isPhoneUseCheckedInSystem(context)) }
+    LifecycleResumeEffect(Unit) {
+        phoneUseCheckedInSystem = isPhoneUseCheckedInSystem(context)
+        onPauseOrDispose {}
+    }
+    val phoneUseServiceStopped = !phoneUseServiceOn && phoneUseCheckedInSystem
+    val permissionRequiredText =
+        stringResource(R.string.assistant_page_local_tools_screen_time_permission_required)
+    val floatingWindowRequiredText =
+        stringResource(R.string.assistant_page_local_tools_phone_use_floating_window_required)
+    val enableServiceText = stringResource(R.string.assistant_page_local_tools_phone_use_enable_service)
+    val restartServiceText = stringResource(R.string.assistant_page_local_tools_phone_use_restart_service)
+
+    val calendarPermissionState = rememberPermissionState(
+        permissions = setOf(
+            PermissionInfo(
+                permission = Manifest.permission.READ_CALENDAR,
+                displayName = { Text(stringResource(R.string.permission_calendar_read)) },
+                usage = { Text(stringResource(R.string.permission_calendar_read_desc)) },
+                required = true
+            ),
+            PermissionInfo(
+                permission = Manifest.permission.WRITE_CALENDAR,
+                displayName = { Text(stringResource(R.string.permission_calendar_write)) },
+                usage = { Text(stringResource(R.string.permission_calendar_write_desc)) },
+                required = true
+            ),
+        )
+    )
+    PermissionManager(permissionState = calendarPermissionState)
+
     fun toggleLocalTool(option: LocalToolOption, enabled: Boolean) {
         // Use the transform path so rapid taps (especially through a permission-grant
         // round-trip to system Settings) all serialise against the actual current state
@@ -290,12 +330,58 @@ private fun AssistantLocalToolContent(
         )
     }
 
+    fun CardGroupScope.toolItem(
+        option: LocalToolOption,
+        icon: ImageVector,
+        title: @Composable () -> Unit,
+        description: @Composable () -> Unit,
+    ) {
+        val checked = assistant.localTools.contains(option)
+        switchItem(
+            checked = checked,
+            onCheckedChange = { toggleLocalTool(option, it) },
+            // 图标底色跟着开关状态变化
+            leadingContent = {
+                CardGroupIcon(
+                    icon = icon,
+                    containerColor = if (checked) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHigh
+                    },
+                    contentColor = if (checked) {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
+            },
+            supportingContent = description,
+            headlineContent = title,
+        )
+    }
+
+    fun CardGroupScope.toolItem(
+        option: LocalToolOption,
+        icon: ImageVector,
+        @StringRes title: Int,
+        @StringRes description: Int,
+    ) = toolItem(
+        option = option,
+        icon = icon,
+        title = { Text(stringResource(title)) },
+        description = { Text(stringResource(description)) },
+    )
+
     Column(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp)
+            .padding(innerPadding)
+            .consumeWindowInsets(innerPadding)
+            .imePadding()
             .verticalScroll(rememberScrollState())
-            .imePadding(),
+            .padding(horizontal = 16.dp)
+            .padding(bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // Built-in tools section
@@ -305,76 +391,80 @@ private fun AssistantLocalToolContent(
             modifier = Modifier.padding(start = 16.dp, top = 8.dp)
         )
         CardGroup {
-            item(
-                headlineContent = {
-                    Text(stringResource(R.string.assistant_page_local_tools_javascript_engine_title))
-                },
-                supportingContent = {
-                    Text(stringResource(R.string.assistant_page_local_tools_javascript_engine_desc))
-                },
-                trailingContent = {
-                    Switch(
-                        checked = assistant.localTools.contains(LocalToolOption.JavascriptEngine),
-                        onCheckedChange = { toggleLocalTool(LocalToolOption.JavascriptEngine, it) }
-                    )
-                }
+            toolItem(
+                option = LocalToolOption.JavascriptEngine,
+                icon = HugeIcons.JavaScript,
+                title = R.string.assistant_page_local_tools_javascript_engine_title,
+                description = R.string.assistant_page_local_tools_javascript_engine_desc,
             )
-            item(
-                headlineContent = {
-                    Text(stringResource(R.string.assistant_page_local_tools_time_info_title))
-                },
-                supportingContent = {
-                    Text(stringResource(R.string.assistant_page_local_tools_time_info_desc))
-                },
-                trailingContent = {
-                    Switch(
-                        checked = assistant.localTools.contains(LocalToolOption.TimeInfo),
-                        onCheckedChange = { toggleLocalTool(LocalToolOption.TimeInfo, it) }
-                    )
-                }
+            toolItem(
+                option = LocalToolOption.TimeInfo,
+                icon = HugeIcons.Clock01,
+                title = R.string.assistant_page_local_tools_time_info_title,
+                description = R.string.assistant_page_local_tools_time_info_desc,
             )
-            item(
-                headlineContent = {
-                    Text(stringResource(R.string.assistant_page_local_tools_clipboard_title))
-                },
-                supportingContent = {
-                    Text(stringResource(R.string.assistant_page_local_tools_clipboard_desc))
-                },
-                trailingContent = {
-                    Switch(
-                        checked = assistant.localTools.contains(LocalToolOption.Clipboard),
-                        onCheckedChange = { toggleLocalTool(LocalToolOption.Clipboard, it) }
-                    )
-                }
+            toolItem(
+                option = LocalToolOption.Clipboard,
+                icon = HugeIcons.ClipboardPaste,
+                title = R.string.assistant_page_local_tools_clipboard_title,
+                description = R.string.assistant_page_local_tools_clipboard_desc,
             )
-            item(
-                headlineContent = {
-                    Text(stringResource(R.string.assistant_page_local_tools_tts_title))
-                },
-                supportingContent = {
-                    Text(stringResource(R.string.assistant_page_local_tools_tts_desc))
-                },
-                trailingContent = {
-                    Switch(
-                        checked = assistant.localTools.contains(LocalToolOption.Tts),
-                        onCheckedChange = { toggleLocalTool(LocalToolOption.Tts, it) }
-                    )
-                }
+            toolItem(
+                option = LocalToolOption.Tts,
+                icon = HugeIcons.VolumeHigh,
+                title = R.string.assistant_page_local_tools_tts_title,
+                description = R.string.assistant_page_local_tools_tts_desc,
             )
-            item(
-                headlineContent = {
-                    Text(stringResource(R.string.assistant_page_local_tools_ask_user_title))
-                },
-                supportingContent = {
-                    Text(stringResource(R.string.assistant_page_local_tools_ask_user_desc))
-                },
-                trailingContent = {
-                    Switch(
-                        checked = assistant.localTools.contains(LocalToolOption.AskUser),
-                        onCheckedChange = { toggleLocalTool(LocalToolOption.AskUser, it) }
-                    )
-                }
+            toolItem(
+                option = LocalToolOption.AskUser,
+                icon = HugeIcons.MessageQuestion,
+                title = R.string.assistant_page_local_tools_ask_user_title,
+                description = R.string.assistant_page_local_tools_ask_user_desc,
             )
+            toolItem(
+                option = LocalToolOption.ScreenTime,
+                icon = HugeIcons.SmartPhone01,
+                title = R.string.assistant_page_local_tools_screen_time_title,
+                description = R.string.assistant_page_local_tools_screen_time_desc,
+            )
+            toolItem(
+                option = LocalToolOption.Calendar,
+                icon = HugeIcons.Calendar03,
+                title = R.string.assistant_page_local_tools_calendar_title,
+                description = R.string.assistant_page_local_tools_calendar_desc,
+            )
+            toolItem(
+                option = LocalToolOption.ChartDisplay,
+                icon = HugeIcons.ChartLineData01,
+                title = R.string.assistant_page_local_tools_chart_display_title,
+                description = R.string.assistant_page_local_tools_chart_display_desc,
+            )
+            // 只有 github 渠道的 Android 11 及以上才有
+            if (PhoneUseManager.isSupported) {
+                toolItem(
+                    option = LocalToolOption.PhoneUse,
+                    icon = HugeIcons.Tap01,
+                    title = { Text(stringResource(R.string.assistant_page_local_tools_phone_use_title)) },
+                    description = {
+                        Column {
+                            Text(stringResource(R.string.assistant_page_local_tools_phone_use_desc))
+                            // 开了工具但服务没开时模型调用会直接报错，在这里说明原因
+                            if (LocalToolOption.PhoneUse in assistant.localTools && !phoneUseServiceOn) {
+                                Text(
+                                    text = stringResource(
+                                        if (phoneUseServiceStopped) {
+                                            R.string.assistant_page_local_tools_phone_use_service_stopped
+                                        } else {
+                                            R.string.assistant_page_local_tools_phone_use_service_off
+                                        }
+                                    ),
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                            }
+                        }
+                    },
+                )
+            }
         }
 
         // Device info section

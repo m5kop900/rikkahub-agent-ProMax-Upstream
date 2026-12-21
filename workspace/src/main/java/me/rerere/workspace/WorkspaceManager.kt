@@ -5,6 +5,7 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.nio.charset.Charset
 import java.nio.charset.StandardCharsets
+import java.nio.file.Files
 
 class WorkspaceManager(
     private val baseDir: File,
@@ -111,6 +112,12 @@ class WorkspaceManager(
         return fileSystem.importBytes(areaRoot, targetPath, inputStream)
     }
 
+    fun createDirectory(
+        root: String,
+        path: String,
+        area: WorkspaceStorageArea = WorkspaceStorageArea.FILES,
+    ): WorkspaceFileEntry = fileSystem.createDirectory(areaDir(root, area), path)
+
     fun fileSize(
         root: String,
         path: String,
@@ -120,6 +127,17 @@ class WorkspaceManager(
         require(file.exists()) { "File does not exist: $path" }
         require(file.isFile) { "Path is not a file: $path" }
         return file.length()
+    }
+
+    fun resolveFile(
+        root: String,
+        path: String,
+        area: WorkspaceStorageArea = WorkspaceStorageArea.FILES,
+    ): File {
+        val file = fileSystem.resolve(areaDir(root, area), path)
+        require(file.exists()) { "File does not exist: $path" }
+        require(file.isFile) { "Path is not a file: $path" }
+        return file
     }
 
     fun exportFile(
@@ -186,15 +204,41 @@ class WorkspaceManager(
         allowSharedStorage: Boolean = false,
     ): WorkspaceCommandResult {
         require(command.isNotBlank()) { "Command is required" }
+        requireMountsAvailable(extraMounts)
         val workingDir = fileSystem.resolve(filesDir(root), cwd)
         require(workingDir.exists()) { "Working directory does not exist: $cwd" }
         require(workingDir.isDirectory) { "Working path is not a directory: $cwd" }
 
-        return shellRunner.execute(
-            WorkspaceShellContext(
-                root = root,
-                command = command,
-                cwd = cwd,
+        return WorkspaceShellContext(
+            root = root,
+            command = command,
+            cwd = cwd,
+            filesDir = filesDir(root),
+            linuxDir = linuxDir(root),
+            tempDir = tempDir(root),
+            workingDir = workingDir,
+            timeoutMillis = timeoutMillis,
+            stdin = stdin,
+            bindMounts = mountsOf(extraMounts),
+            shellCompatibilityMode = shellCompatibilityMode,
+        )
+    }
+
+    /** 交互式终端启动前的准备: 补齐目录, 并按当前网络刷新 Rootfs 的 DNS 等配置 */
+    fun prepareTerminal(root: String, nameservers: List<String>) {
+        ensureWorkspace(root)
+        bindMounts.forEach { it.source.mkdirs() }
+        RootfsPatcher().patch(linuxDir(root), RootfsPatchOptions(nameservers = nameservers))
+    }
+
+    fun terminalLaunch(
+        root: String,
+        shellCompatibilityMode: Boolean,
+        extraMounts: List<WorkspaceBindMount> = emptyList(),
+    ): WorkspaceTerminalLaunch? {
+        requireMountsAvailable(extraMounts)
+        return shellRunner.terminalLaunch(
+            WorkspaceTerminalContext(
                 filesDir = filesDir(root),
                 linuxDir = linuxDir(root),
                 tempDir = tempDir(root),
@@ -244,6 +288,48 @@ class WorkspaceManager(
         private const val MANAGED_PROCESSES_DIR = "managed-processes"
         private const val STORAGE_MODE_FILE = ".storage-mode"
         const val DEFAULT_COMMAND_TIMEOUT_MS = 30_000L
+
+        /** Rootfs 内工作区文件区的挂载点 */
+        const val ROOTFS_WORKSPACE_DIR = "/workspace"
+
+        /** Rootfs 内执行命令时的 HOME */
+        const val ROOTFS_HOME_DIR = "/root"
+
+        /** 由宿主机透传的内核伪文件系统, 只能通过 shell 访问 */
+        val KERNEL_FS_MOUNTS = listOf("/dev", "/proc", "/sys")
+
         private val ROOT_NAME_REGEX = Regex("[A-Za-z0-9._-]+")
+
+        /** Rootfs 是否可用, 以 /bin/sh 存在为准 */
+        fun isUsableRootfs(linuxDir: File): Boolean =
+            linuxDir.isDirectory && linuxDir.hasRootfsEntry("bin/sh")
+
+        /** Rootfs 内使用的 shell: 优先 bash, 没有时 (如 Alpine minirootfs) 回退到 /bin/sh */
+        fun rootfsShell(linuxDir: File): String =
+            if (linuxDir.hasRootfsEntry("bin/bash")) "/bin/bash" else "/bin/sh"
+
+        // Alpine 等发行版的 /bin/sh 是指向 /bin/busybox 的绝对路径软链, 在宿主机上解析不到目标,
+        // 只有 proot 内才能正确解析, 所以软链本身存在即视为存在
+        private fun File.hasRootfsEntry(path: String): Boolean {
+            val entry = File(this, path)
+            return entry.isFile || Files.isSymbolicLink(entry.toPath())
+        }
     }
 }
+
+/** 工作区挂载的源目录不存在或无权访问; 消息是英文, 会原样交给 AI, 界面按 [targets] 自行本地化 */
+class WorkspaceMountUnavailableException(
+    val targets: List<String>,
+) : IllegalArgumentException(
+    "Mounted directories are unavailable (missing, or storage permission not granted): " +
+        targets.joinToString() + ". Fix or remove them in the workspace settings."
+)
+
+/** 新建的目标已存在; 消息是英文, 界面自行本地化 */
+class WorkspacePathExistsException(path: String) : IllegalArgumentException("Path already exists: $path")
+
+/** Rootfs 内绝对路径在宿主机上的落点 */
+data class RootfsLocation(
+    val rootDir: File,
+    val relativePath: String,
+)

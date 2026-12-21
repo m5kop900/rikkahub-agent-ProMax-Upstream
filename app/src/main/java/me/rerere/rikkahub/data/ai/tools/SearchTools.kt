@@ -17,6 +17,7 @@ import me.rerere.search.SearchService
 import me.rerere.search.SearchServiceFailureException
 import me.rerere.search.SearchServiceOptions
 import java.time.LocalDate
+import kotlin.time.Clock
 import kotlin.uuid.Uuid
 
 fun createSearchTools(settings: Settings): Set<Tool> {
@@ -73,7 +74,8 @@ fun createSearchTools(settings: Settings): Set<Tool> {
                     name = "scrape_web",
                     description = """
                         Scrape a URL for detailed page content.
-                        Use this when the user requests content from a specific page or when search snippets are insufficient.
+                        Use this when the user requests content from a specific page, when search snippets are insufficient,
+                        or when a current claim needs verification against a specific source.
                         Avoid using it for common questions unless the user asks.
                         """.trimIndent(),
                     parameters = {

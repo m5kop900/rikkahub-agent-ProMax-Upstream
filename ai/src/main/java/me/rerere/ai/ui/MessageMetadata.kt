@@ -2,6 +2,7 @@ package me.rerere.ai.ui
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
@@ -22,10 +23,14 @@ sealed interface PartMetadata
 
 /**
  * Claude thinking block 的元数据, 回传时需要携带 signature
+ *
+ * [redactedData] 不为空时这一块是 redacted_thinking, 没有可见文本, 回传时原样带上加密数据
  */
 @Serializable
 data class ClaudeReasoningMetadata(
     val signature: String? = null,
+    @SerialName("claude_redacted_data")
+    val redactedData: String? = null,
 ) : PartMetadata
 
 /**
@@ -40,11 +45,70 @@ data class OpenAIReasoningMetadata(
 ) : PartMetadata
 
 /**
- * Google Gemini 部件(functionCall/inlineData)的 thoughtSignature, 回传时需要携带
+ * 服务端工具原始块所属的 wire protocol，与实际提供商品牌无关。
+ */
+@Serializable
+enum class ServerToolProtocol {
+    @SerialName("openai_responses")
+    OPENAI_RESPONSES,
+
+    @SerialName("anthropic_messages")
+    ANTHROPIC_MESSAGES,
+
+    @SerialName("google_generate_content")
+    GOOGLE_GENERATE_CONTENT,
+
+    @SerialName("google_interactions")
+    GOOGLE_INTERACTIONS,
+}
+
+/**
+ * Provider 服务端工具的原始协议块。
+ *
+ * 通用字段保存在 [UIMessagePart.ServerTool] 自身；这里额外保留 Provider 原始调用/结果，供多轮请求
+ * 原样回传。OpenAI Responses API 通常只使用 [call]，Claude 则分别使用 [call] 和 [result]。
+ */
+@Serializable
+data class ServerToolMetadata(
+    @SerialName("server_tool_protocol")
+    val protocol: ServerToolProtocol? = null,
+    @SerialName("server_tool_call")
+    val call: JsonObject? = null,
+    @SerialName("server_tool_call_index")
+    val callIndex: Int? = null,
+    @SerialName("server_tool_result")
+    val result: JsonObject? = null,
+    @SerialName("server_tool_result_index")
+    val resultIndex: Int? = null,
+) : PartMetadata
+
+/**
+ * OpenRouter Chat Completions 的结构化 reasoning_details，工具调用续轮时需要原样回传。
+ */
+@Serializable
+data class OpenRouterReasoningMetadata(
+    @SerialName("openrouter_reasoning_details")
+    val reasoningDetails: JsonArray? = null,
+) : PartMetadata
+
+/**
+ * Google Gemini 部件的 thoughtSignature，回传时需要携带
  */
 @Serializable
 data class GoogleThoughtMetadata(
     val thoughtSignature: String? = null,
+) : PartMetadata
+
+/**
+ * Google Interactions API 的 thought / function_call step 签名，无状态多轮时需要原样回传。
+ *
+ * 与 [GoogleThoughtMetadata] 使用不同的 key，避免在 generateContent 与 Interactions 之间切换时
+ * 把一种协议的签名发给另一种协议。
+ */
+@Serializable
+data class GoogleInteractionsMetadata(
+    @SerialName("interactions_signature")
+    val signature: String? = null,
 ) : PartMetadata
 
 /**

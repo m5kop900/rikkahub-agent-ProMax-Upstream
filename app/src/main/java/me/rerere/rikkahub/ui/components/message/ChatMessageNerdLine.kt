@@ -29,6 +29,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -48,10 +52,13 @@ import me.rerere.rikkahub.diagnostics.agenttiming.AgentTimingTraceSnapshot
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.utils.formatNumber
 import me.rerere.rikkahub.utils.toFixed
+import java.text.NumberFormat
 import java.time.Duration
 
 /**
- * 显示消息的技术统计信息（如 token 使用量）
+ * 显示消息的技术统计信息（如 token 使用量），点击查看详情
+ *
+ * 多轮工具调用时 usage 是各步累计值，行内只显示最后一次请求的上下文占用，累计值放在详情里。
  */
 @Composable
 fun ChatMessageNerdLine(
@@ -60,7 +67,16 @@ fun ChatMessageNerdLine(
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f),
 ) {
-    val settings = LocalSettings.current.displaySetting
+    val settings = LocalSettings.current
+    val usage = message.usage
+    if (!settings.displaySetting.showTokenUsage || usage == null) return
+
+    val stats = remember(message) { message.nerdStats(usage) }
+    // 消息里的模型快照不带上下文窗口，只能从设置里按 ID 找；模型被删了就不显示窗口大小
+    val contextLength = remember(settings.providers, message.modelId) {
+        settings.findModelById(message.modelId)?.contextLength?.takeIf { it > 0 }
+    }
+    var showDetails by rememberSaveable { mutableStateOf(false) }
 
     ProvideTextStyle(MaterialTheme.typography.labelSmall.copy(color = color)) {
         CompositionLocalProvider(LocalContentColor provides color) {
@@ -68,9 +84,7 @@ fun ChatMessageNerdLine(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
                 modifier = modifier.padding(horizontal = 4.dp),
             ) {
-                val usage = message.usage
-                if (settings.showTokenUsage && usage != null) {
-                    // Input tokens
+                if (stats.steps > 1) {
                     StatsItem(
                         icon = {
                             Icon(
@@ -92,7 +106,8 @@ fun ChatMessageNerdLine(
                             )
                         }
                     )
-                    // Output tokens
+                }
+                if (stats.tps != null) {
                     StatsItem(
                         icon = {
                             Icon(
@@ -335,6 +350,55 @@ private fun AgentTimingDetailSheet(
                             }
                         }
                     }
+                )
+            }
+        }
+    }
+
+    if (showDetails) {
+        UsageSheet(
+            stats = stats,
+            contextLength = contextLength,
+            onDismiss = { showDetails = false },
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun UsageSheet(
+    stats: NerdStats,
+    contextLength: Int?,
+    onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.chat_message_usage_title),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            CardGroup {
+                contextUsageItem(lastUsage = stats.lastUsage, contextLength = contextLength)
+                val total = stats.total
+                if (stats.steps > 1) {
+                    usageItem(R.string.chat_message_usage_step_count, stats.steps.toString())
+                    usageItem(R.string.chat_message_usage_total_input, total.promptTokens.exact())
+                    if (total.cachedTokens > 0) usageItem(R.string.chat_message_usage_total_cached, total.cachedTokens.exact())
+                    usageItem(R.string.chat_message_usage_total_output, total.completionTokens.exact())
+                }
+                if (stats.tps != null) usageItem(R.string.chat_message_usage_speed, "${stats.tps.toFixed(1)} tok/s")
+                if (stats.durationMillis != null) {
+                    usageItem(R.string.chat_message_usage_duration, "${(stats.durationMillis / 1000f).toFixed(1)}s")
                 }
             }
         }
@@ -534,3 +598,33 @@ fun StatsItem(
         content()
     }
 }
+
+private data class NerdStats(
+    val total: TokenUsage,
+    val lastUsage: TokenUsage,
+    val steps: Int,
+    val contextTokens: Int,
+    val durationMillis: Long?,
+    val tps: Float?,
+)
+
+private fun UIMessage.nerdStats(usage: TokenUsage): NerdStats {
+    val last = lastRequestUsage() ?: usage
+    // 旧消息没有记录生成耗时，退回用创建到完成的总时长估算
+    val durationMillis = finishedAt?.let { finishedAt ->
+        generationTimeMs ?: Duration.between(
+            createdAt.toJavaLocalDateTime(),
+            finishedAt.toJavaLocalDateTime()
+        ).toMillis()
+    }?.takeIf { it > 0 }
+    return NerdStats(
+        total = usage,
+        lastUsage = last,
+        steps = stepCount ?: 1,
+        contextTokens = last.promptTokens + last.completionTokens,
+        durationMillis = durationMillis,
+        tps = durationMillis?.let { usage.completionTokens.toFloat() / it * 1000 },
+    )
+}
+
+private fun Int.exact(): String = NumberFormat.getIntegerInstance().format(this)

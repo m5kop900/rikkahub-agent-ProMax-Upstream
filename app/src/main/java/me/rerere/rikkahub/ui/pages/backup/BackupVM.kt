@@ -1,20 +1,20 @@
 package me.rerere.rikkahub.ui.pages.backup
 
+import android.net.Uri
 import android.util.Log
+import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.datastore.WebDavConfig
 import me.rerere.rikkahub.data.repository.ConversationRepository
-import me.rerere.rikkahub.data.sync.importer.ChatboxImporter
-import me.rerere.rikkahub.data.sync.importer.CherryStudioProviderImporter
-import me.rerere.rikkahub.data.sync.webdav.WebDavBackupItem
-import me.rerere.rikkahub.data.sync.webdav.WebDavSync
 import me.rerere.rikkahub.data.sync.S3BackupItem
 import me.rerere.rikkahub.data.sync.S3Sync
 import me.rerere.rikkahub.data.sync.LocalBackupFacade
@@ -38,16 +38,21 @@ class BackupVM(
 
     val webDavBackupItems = MutableStateFlow<UiState<List<WebDavBackupItem>>>(UiState.Idle)
     val s3BackupItems = MutableStateFlow<UiState<List<S3BackupItem>>>(UiState.Idle)
+    val localBackupItems = MutableStateFlow(WebDavConfig.BackupItem.entries.toList())
 
     init {
         loadBackupFileItems()
         loadS3BackupFileItems()
     }
 
-    fun updateSettings(settings: Settings) {
+    fun updateSettings(fn: (Settings) -> Settings) {
         viewModelScope.launch {
-            settingsStore.update(settings)
+            settingsStore.update(fn)
         }
+    }
+
+    fun updateLocalBackupItems(items: List<WebDavConfig.BackupItem>) {
+        localBackupItems.value = items
     }
 
     fun loadBackupFileItems() {
@@ -92,28 +97,40 @@ class BackupVM(
         localBackup.restoreFromLocalFile(file)
     }
 
-    suspend fun restoreFromChatBox(file: File): ChatboxRestoreResult {
+    suspend fun restoreFromChatBox(file: File): ChatboxRestoreResult = withContext(Dispatchers.IO) {
+        val currentSettings = settings.value
         var importedConversations = 0
         var skippedExistingConversations = 0
         val result = ChatboxImporter.importStreaming(
             file = file,
-            assistantId = settings.value.assistantId,
-            providers = settings.value.providers,
+            assistantId = currentSettings.assistantId,
+            providers = currentSettings.providers,
+            shouldImportConversation = { conversationId ->
+                val exists = conversationRepository.existsConversationById(conversationId)
+                if (exists) skippedExistingConversations++
+                !exists
+            },
+            saveImage = { resource ->
+                val entity = filesManager.saveUploadFromBytes(
+                    bytes = resource.bytes,
+                    displayName = resource.fileName,
+                    mimeType = resource.mimeType,
+                )
+                filesManager.getFile(entity).toUri().toString()
+            },
             onConversation = { conversation ->
-                if (conversationRepository.existsConversationById(conversation.id)) {
-                    skippedExistingConversations++
-                } else {
-                    conversationRepository.insertConversation(conversation)
-                    importedConversations++
-                }
+                conversationRepository.insertConversation(conversation)
+                importedConversations++
             }
         )
 
-        val targetAssistantId = settings.value.assistantId
-        settingsStore.update(
-            settings.value.copy(
-                providers = result.providers + settings.value.providers,
-                assistants = settings.value.assistants.map { assistant ->
+        val targetAssistantId = currentSettings.assistantId
+        settingsStore.update { latestSettings ->
+            latestSettings.copy(
+                providers = result.providers + latestSettings.providers.filterNot { existing ->
+                    result.providers.any { imported -> imported.id == existing.id }
+                },
+                assistants = latestSettings.assistants.map { assistant ->
                     if (result.hasConversationSystemPrompt && assistant.id == targetAssistantId) {
                         assistant.copy(allowConversationSystemPrompt = true)
                     } else {
@@ -121,22 +138,28 @@ class BackupVM(
                     }
                 }
             )
-        )
+        }
 
         Log.i(
             TAG,
             "restoreFromChatBox: import ${result.providers.size} providers, " +
                 "$importedConversations conversations, skip $skippedExistingConversations existing, " +
-                "drop ${result.skippedImageParts} images"
+                "import ${result.importedImageParts} images, drop ${result.skippedImageParts} images, " +
+                "skip ${result.skippedForkMessages} fork messages and ${result.skippedSessions} sessions"
         )
-        return ChatboxRestoreResult(
+        ChatboxRestoreResult(
             importedProviders = result.providers.size,
             importedConversations = importedConversations,
             skippedExistingConversations = skippedExistingConversations,
+            importedImageParts = result.importedImageParts,
             skippedImageParts = result.skippedImageParts,
             skippedEmptyMessages = result.skippedEmptyMessages,
+            skippedForkMessages = result.skippedForkMessages,
+            skippedSessions = result.skippedSessions,
         )
     }
+
+    suspend fun restoreFromDeepSeek(uri: Uri): DeepSeekImportResult = deepSeekMigrator.import(uri)
 
     fun restoreFromCherryStudio(file: File) {
         val importProviders = CherryStudioProviderImporter.importProviders(file)
@@ -147,11 +170,11 @@ class BackupVM(
 
         Log.i(TAG, "restoreFromCherryStudio: import ${importProviders.size} providers: $importProviders")
 
-        updateSettings(
-            settings.value.copy(
-                providers = importProviders + settings.value.providers,
+        updateSettings {
+            it.copy(
+                providers = importProviders + it.providers,
             )
-        )
+        }
     }
 
     // S3 Backup methods
@@ -204,6 +227,9 @@ data class ChatboxRestoreResult(
     val importedProviders: Int,
     val importedConversations: Int,
     val skippedExistingConversations: Int,
+    val importedImageParts: Int,
     val skippedImageParts: Int,
     val skippedEmptyMessages: Int,
+    val skippedForkMessages: Int,
+    val skippedSessions: Int,
 )

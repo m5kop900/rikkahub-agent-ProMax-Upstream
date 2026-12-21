@@ -1,12 +1,11 @@
 package me.rerere.rikkahub.data.db.dao
 
 import androidx.room.Dao
-import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Update
 import androidx.paging.PagingSource
 import kotlinx.coroutines.flow.Flow
-import me.rerere.rikkahub.data.db.entity.MemoryEntity
+import me.rerere.rikkahub.data.db.entity.MemoryFileEntity
 
 @Dao
 interface MemoryDAO {
@@ -61,11 +60,11 @@ interface MemoryDAO {
         limit: Int,
     ): List<MemoryEntity>
 
-    @Query("SELECT * FROM memoryentity")
-    fun getAllMemoriesFlow(): Flow<List<MemoryEntity>>
+    @Query("SELECT * FROM memory_file WHERE assistant_id = :assistantId AND path = :path")
+    suspend fun getFile(assistantId: String, path: String): MemoryFileEntity?
 
-    @Query("SELECT * FROM memoryentity")
-    suspend fun getAllMemories(): List<MemoryEntity>
+    @Upsert
+    suspend fun upsertFile(file: MemoryFileEntity)
 
     /** Bounded authority read for privacy erasure; includes archived/stale/expired rows. */
     @Query(
@@ -170,8 +169,8 @@ interface MemoryDAO {
     @Query("SELECT COUNT(*) FROM memoryentity WHERE assistant_id = :scopeId AND lifecycle_status = 'ARCHIVED'")
     fun observeArchivedCount(scopeId: String): Flow<Int>
 
-    @Insert
-    suspend fun insertMemory(memory: MemoryEntity): Long
+    @Query("DELETE FROM memory_file WHERE assistant_id = :assistantId AND path = :path")
+    suspend fun deleteFile(assistantId: String, path: String)
 
     @Update
     suspend fun updateMemory(memory: MemoryEntity): Int

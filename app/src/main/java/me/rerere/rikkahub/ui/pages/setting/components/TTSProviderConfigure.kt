@@ -21,10 +21,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import me.rerere.hugeicons.HugeIcons
+import me.rerere.hugeicons.stroke.View
+import me.rerere.hugeicons.stroke.ViewOff
 import me.rerere.rikkahub.R
-import me.rerere.rikkahub.ui.components.ui.FormItem
-import me.rerere.rikkahub.ui.components.ui.OutlinedNumberInput
+import me.rerere.rikkahub.ui.components.ui.CardGroup
+import me.rerere.rikkahub.ui.components.ui.CardGroupScope
 import me.rerere.tts.provider.TTSProviderSetting
 import me.rerere.tts.provider.GenericHttpHeader
 
@@ -35,22 +40,15 @@ fun TTSProviderConfigure(
     onValueChange: (TTSProviderSetting) -> Unit
 ) {
     Column(
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
         modifier = modifier.verticalScroll(rememberScrollState())
     ) {
-        // Provider type selector
-        var expanded by remember { mutableStateOf(false) }
-        val providers = remember { TTSProviderSetting.Types }
-
-        FormItem(
-            label = { Text(stringResource(R.string.setting_tts_page_provider_type)) },
-            description = { Text(stringResource(R.string.setting_tts_page_provider_type_description)) },
-        ) {
-            ExposedDropdownMenuBox(
-                expanded = expanded,
-                onExpandedChange = { expanded = !expanded }
+        CardGroup {
+            formItem(
+                headlineContent = { Text(stringResource(R.string.setting_tts_page_provider_type)) },
+                supportingContent = { Text(stringResource(R.string.setting_tts_page_provider_type_description)) },
             ) {
-                OutlinedTextField(
+                SelectTextField(
                     value = when (setting) {
                         is TTSProviderSetting.OpenAI -> "OpenAI"
                         is TTSProviderSetting.Gemini -> "Gemini"
@@ -63,10 +61,26 @@ fun TTSProviderConfigure(
                         is TTSProviderSetting.MiMo -> "MiMo"
                         is TTSProviderSetting.GenericHttp -> stringResource(R.string.setting_tts_page_provider_generic_http)
                     },
-                    onValueChange = {},
+                    options = TTSProviderSetting.Types,
                     readOnly = true,
-                    trailingIcon = {
-                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
+                    modifier = Modifier.fillMaxWidth(),
+                    optionToString = { providerClass ->
+                        when (providerClass) {
+                            TTSProviderSetting.OpenAI::class -> "OpenAI"
+                            TTSProviderSetting.Gemini::class -> "Gemini"
+                            TTSProviderSetting.SystemTTS::class -> "System TTS"
+                            TTSProviderSetting.MiniMax::class -> "MiniMax"
+                            TTSProviderSetting.Qwen::class -> "Qwen"
+                            TTSProviderSetting.Groq::class -> "Groq"
+                            TTSProviderSetting.XAI::class -> "xAI"
+                            TTSProviderSetting.MiMo::class -> "MiMo"
+                            TTSProviderSetting.ElevenLabs::class -> "ElevenLabs"
+                            TTSProviderSetting.FishAudio::class -> "Fish Audio"
+                            TTSProviderSetting.Volcengine::class -> "火山引擎"
+                            TTSProviderSetting.Step::class -> "Step"
+                            TTSProviderSetting.DeepSeek::class -> "DeepSeek"
+                            else -> providerClass.simpleName ?: "Unknown"
+                        }
                     },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -103,20 +117,20 @@ fun TTSProviderConfigure(
                                         name = "OpenAI TTS"
                                     )
 
-                                    TTSProviderSetting.Gemini::class -> TTSProviderSetting.Gemini(
-                                        id = setting.id,
-                                        name = "Gemini TTS"
-                                    )
+                            TTSProviderSetting.Gemini::class -> TTSProviderSetting.Gemini(
+                                id = setting.id,
+                                name = "Gemini TTS"
+                            )
 
-                                    TTSProviderSetting.SystemTTS::class -> TTSProviderSetting.SystemTTS(
-                                        id = setting.id,
-                                        name = "System TTS"
-                                    )
+                            TTSProviderSetting.SystemTTS::class -> TTSProviderSetting.SystemTTS(
+                                id = setting.id,
+                                name = "System TTS"
+                            )
 
-                                    TTSProviderSetting.MiniMax::class -> TTSProviderSetting.MiniMax(
-                                        id = setting.id,
-                                        name = "MiniMax TTS"
-                                    )
+                            TTSProviderSetting.MiniMax::class -> TTSProviderSetting.MiniMax(
+                                id = setting.id,
+                                name = "MiniMax TTS"
+                            )
 
                                     TTSProviderSetting.Aura::class -> TTSProviderSetting.Aura(
                                         id = setting.id,
@@ -128,20 +142,20 @@ fun TTSProviderConfigure(
                                         name = "Qwen TTS"
                                     )
 
-                                    TTSProviderSetting.Groq::class -> TTSProviderSetting.Groq(
-                                        id = setting.id,
-                                        name = "Groq TTS"
-                                    )
+                            TTSProviderSetting.Groq::class -> TTSProviderSetting.Groq(
+                                id = setting.id,
+                                name = "Groq TTS"
+                            )
 
-                                    TTSProviderSetting.XAI::class -> TTSProviderSetting.XAI(
-                                        id = setting.id,
-                                        name = "xAI TTS"
-                                    )
+                            TTSProviderSetting.XAI::class -> TTSProviderSetting.XAI(
+                                id = setting.id,
+                                name = "xAI TTS"
+                            )
 
-                                    TTSProviderSetting.MiMo::class -> TTSProviderSetting.MiMo(
-                                        id = setting.id,
-                                        name = "MiMo TTS"
-                                    )
+                            TTSProviderSetting.MiMo::class -> TTSProviderSetting.MiMo(
+                                id = setting.id,
+                                name = "MiMo TTS"
+                            )
 
                                     TTSProviderSetting.GenericHttp::class -> TTSProviderSetting.GenericHttp(
                                         id = setting.id,
@@ -154,7 +168,22 @@ fun TTSProviderConfigure(
                             }
                         )
                     }
-                }
+                )
+            }
+
+            // Name
+            formItem(
+                headlineContent = { Text(stringResource(R.string.setting_tts_page_name)) },
+                supportingContent = { Text(stringResource(R.string.setting_tts_page_name_description)) }
+            ) {
+                OutlinedTextField(
+                    value = setting.name,
+                    onValueChange = { newName ->
+                        onValueChange(setting.copyProvider(name = newName))
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text(stringResource(R.string.setting_tts_page_name_placeholder)) }
+                )
             }
         }
 
@@ -343,15 +372,14 @@ private fun EditableDropdownField(
     }
 }
 
-@Composable
-private fun OpenAITTSConfiguration(
+private fun CardGroupScope.openAITTSItems(
     setting: TTSProviderSetting.OpenAI,
     onValueChange: (TTSProviderSetting) -> Unit
 ) {
     // API Key
-    FormItem(
-        label = { Text(stringResource(R.string.setting_tts_page_api_key)) },
-        description = { Text(stringResource(R.string.setting_tts_page_api_key_description)) }
+    formItem(
+        headlineContent = { Text(stringResource(R.string.setting_tts_page_api_key)) },
+        supportingContent = { Text(stringResource(R.string.setting_tts_page_api_key_description)) }
     ) {
         OutlinedTextField(
             value = setting.apiKey,
@@ -364,9 +392,9 @@ private fun OpenAITTSConfiguration(
     }
 
     // Base URL
-    FormItem(
-        label = { Text(stringResource(R.string.setting_tts_page_base_url)) },
-        description = { Text(stringResource(R.string.setting_tts_page_base_url_description)) }
+    formItem(
+        headlineContent = { Text(stringResource(R.string.setting_tts_page_base_url)) },
+        supportingContent = { Text(stringResource(R.string.setting_tts_page_base_url_description)) }
     ) {
         OutlinedTextField(
             value = setting.baseUrl,
@@ -379,9 +407,9 @@ private fun OpenAITTSConfiguration(
     }
 
     // Model
-    FormItem(
-        label = { Text(stringResource(R.string.setting_tts_page_model)) },
-        description = { Text(stringResource(R.string.setting_tts_page_model_description)) }
+    formItem(
+        headlineContent = { Text(stringResource(R.string.setting_tts_page_model)) },
+        supportingContent = { Text(stringResource(R.string.setting_tts_page_model_description)) }
     ) {
         OutlinedTextField(
             value = setting.model,
@@ -396,9 +424,9 @@ private fun OpenAITTSConfiguration(
     // Voice
     val voices = listOf("alloy", "echo", "fable", "onyx", "nova", "shimmer")
 
-    FormItem(
-        label = { Text(stringResource(R.string.setting_tts_page_voice)) },
-        description = { Text(stringResource(R.string.setting_tts_page_voice_description)) }
+    formItem(
+        headlineContent = { Text(stringResource(R.string.setting_tts_page_voice)) },
+        supportingContent = { Text(stringResource(R.string.setting_tts_page_voice_description)) }
     ) {
         EditableDropdownField(
             value = setting.voice,
@@ -408,16 +436,15 @@ private fun OpenAITTSConfiguration(
     }
 }
 
-@Composable
-private fun MiMoTTSConfiguration(
+private fun CardGroupScope.miMoTTSItems(
     setting: TTSProviderSetting.MiMo,
     onValueChange: (TTSProviderSetting) -> Unit
 ) {
     // MiMo 配置均为自由输入 默认值只是占位
     // API Key
-    FormItem(
-        label = { Text(stringResource(R.string.setting_tts_page_api_key)) },
-        description = { Text(stringResource(R.string.setting_tts_page_api_key_description)) }
+    formItem(
+        headlineContent = { Text(stringResource(R.string.setting_tts_page_api_key)) },
+        supportingContent = { Text(stringResource(R.string.setting_tts_page_api_key_description)) }
     ) {
         OutlinedTextField(
             value = setting.apiKey,
@@ -430,9 +457,9 @@ private fun MiMoTTSConfiguration(
     }
 
     // Base URL
-    FormItem(
-        label = { Text(stringResource(R.string.setting_tts_page_base_url)) },
-        description = { Text(stringResource(R.string.setting_tts_page_base_url_description)) }
+    formItem(
+        headlineContent = { Text(stringResource(R.string.setting_tts_page_base_url)) },
+        supportingContent = { Text(stringResource(R.string.setting_tts_page_base_url_description)) }
     ) {
         OutlinedTextField(
             value = setting.baseUrl,
@@ -445,9 +472,9 @@ private fun MiMoTTSConfiguration(
     }
 
     // Model
-    FormItem(
-        label = { Text(stringResource(R.string.setting_tts_page_model)) },
-        description = { Text(stringResource(R.string.setting_tts_page_model_description)) }
+    formItem(
+        headlineContent = { Text(stringResource(R.string.setting_tts_page_model)) },
+        supportingContent = { Text(stringResource(R.string.setting_tts_page_model_description)) }
     ) {
         OutlinedTextField(
             value = setting.model,
@@ -460,14 +487,30 @@ private fun MiMoTTSConfiguration(
     }
 
     // Voice
-    FormItem(
-        label = { Text(stringResource(R.string.setting_tts_page_voice)) },
-        description = { Text(stringResource(R.string.setting_tts_page_voice_description)) }
+    val voices = listOf(
+        "mimo_default",
+        "冰糖",
+        "茉莉",
+        "苏打",
+        "白桦",
+        "Mia",
+        "Chloe",
+        "Milo",
+        "Dean"
+    )
+
+    formItem(
+        headlineContent = { Text(stringResource(R.string.setting_tts_page_voice)) },
+        supportingContent = { Text(stringResource(R.string.setting_tts_page_voice_description)) }
     ) {
-        OutlinedTextField(
+        SelectTextField(
             value = setting.voice,
+            options = voices,
             onValueChange = { newVoice ->
                 onValueChange(setting.copy(voice = newVoice))
+            },
+            onOptionSelected = { voice ->
+                onValueChange(setting.copy(voice = voice))
             },
             modifier = Modifier.fillMaxWidth(),
             placeholder = { Text("mimo_default") }
@@ -595,9 +638,9 @@ private fun MiniMaxTTSConfiguration(
     onValueChange: (TTSProviderSetting) -> Unit
 ) {
     // API Key
-    FormItem(
-        label = { Text(stringResource(R.string.setting_tts_page_api_key)) },
-        description = { Text(stringResource(R.string.setting_tts_page_api_key_description)) }
+    formItem(
+        headlineContent = { Text(stringResource(R.string.setting_tts_page_api_key)) },
+        supportingContent = { Text(stringResource(R.string.setting_tts_page_api_key_description)) }
     ) {
         OutlinedTextField(
             value = setting.apiKey,
@@ -609,9 +652,9 @@ private fun MiniMaxTTSConfiguration(
     }
 
     // Base URL
-    FormItem(
-        label = { Text(stringResource(R.string.setting_tts_page_base_url)) },
-        description = { Text(stringResource(R.string.setting_tts_page_base_url_description)) }
+    formItem(
+        headlineContent = { Text(stringResource(R.string.setting_tts_page_base_url)) },
+        supportingContent = { Text(stringResource(R.string.setting_tts_page_base_url_description)) }
     ) {
         OutlinedTextField(
             value = setting.baseUrl,
@@ -624,9 +667,9 @@ private fun MiniMaxTTSConfiguration(
     }
 
     // Model
-    FormItem(
-        label = { Text(stringResource(R.string.setting_tts_page_model)) },
-        description = { Text(stringResource(R.string.setting_tts_page_model_description)) }
+    formItem(
+        headlineContent = { Text(stringResource(R.string.setting_tts_page_model)) },
+        supportingContent = { Text(stringResource(R.string.setting_tts_page_model_description)) }
     ) {
         OutlinedTextField(
             value = setting.model,
@@ -634,7 +677,7 @@ private fun MiniMaxTTSConfiguration(
                 onValueChange(setting.copy(model = newModel))
             },
             modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text("speech-2.5-hd-preview") }
+            placeholder = { Text("speech-2.8-hd") }
         )
     }
 
@@ -653,9 +696,9 @@ private fun MiniMaxTTSConfiguration(
         "cartoon_pig"
     )
 
-    FormItem(
-        label = { Text(stringResource(R.string.setting_tts_page_voice_id)) },
-        description = { Text(stringResource(R.string.setting_tts_page_voice_id_description)) }
+    formItem(
+        headlineContent = { Text(stringResource(R.string.setting_tts_page_voice_id)) },
+        supportingContent = { Text(stringResource(R.string.setting_tts_page_voice_id_description)) }
     ) {
         EditableDropdownField(
             value = setting.voiceId,
@@ -679,9 +722,9 @@ private fun MiniMaxTTSConfiguration(
     }
 
     // Speed
-    FormItem(
-        label = { Text(stringResource(R.string.setting_tts_page_speed)) },
-        description = { Text(stringResource(R.string.setting_tts_page_speed_description)) }
+    formItem(
+        headlineContent = { Text(stringResource(R.string.setting_tts_page_speed)) },
+        supportingContent = { Text(stringResource(R.string.setting_tts_page_speed_description)) }
     ) {
         OutlinedNumberInput(
             value = setting.speed,
@@ -696,15 +739,14 @@ private fun MiniMaxTTSConfiguration(
     }
 }
 
-@Composable
-private fun GeminiTTSConfiguration(
+private fun CardGroupScope.geminiTTSItems(
     setting: TTSProviderSetting.Gemini,
     onValueChange: (TTSProviderSetting) -> Unit
 ) {
     // API Key
-    FormItem(
-        label = { Text(stringResource(R.string.setting_tts_page_api_key)) },
-        description = { Text(stringResource(R.string.setting_tts_page_api_key_description)) }
+    formItem(
+        headlineContent = { Text(stringResource(R.string.setting_tts_page_api_key)) },
+        supportingContent = { Text(stringResource(R.string.setting_tts_page_api_key_description)) }
     ) {
         OutlinedTextField(
             value = setting.apiKey,
@@ -717,9 +759,9 @@ private fun GeminiTTSConfiguration(
     }
 
     // Base URL
-    FormItem(
-        label = { Text(stringResource(R.string.setting_tts_page_base_url)) },
-        description = { Text(stringResource(R.string.setting_tts_page_base_url_description)) }
+    formItem(
+        headlineContent = { Text(stringResource(R.string.setting_tts_page_base_url)) },
+        supportingContent = { Text(stringResource(R.string.setting_tts_page_base_url_description)) }
     ) {
         OutlinedTextField(
             value = setting.baseUrl,
@@ -732,9 +774,9 @@ private fun GeminiTTSConfiguration(
     }
 
     // Model
-    FormItem(
-        label = { Text(stringResource(R.string.setting_tts_page_model)) },
-        description = { Text(stringResource(R.string.setting_tts_page_model_description)) }
+    formItem(
+        headlineContent = { Text(stringResource(R.string.setting_tts_page_model)) },
+        supportingContent = { Text(stringResource(R.string.setting_tts_page_model_description)) }
     ) {
         OutlinedTextField(
             value = setting.model,
@@ -747,9 +789,9 @@ private fun GeminiTTSConfiguration(
     }
 
     // Voice Name
-    FormItem(
-        label = { Text(stringResource(R.string.setting_tts_page_voice_name)) },
-        description = { Text(stringResource(R.string.setting_tts_page_voice_name_description)) }
+    formItem(
+        headlineContent = { Text(stringResource(R.string.setting_tts_page_voice_name)) },
+        supportingContent = { Text(stringResource(R.string.setting_tts_page_voice_name_description)) }
     ) {
         OutlinedTextField(
             value = setting.voiceName,
@@ -762,15 +804,14 @@ private fun GeminiTTSConfiguration(
     }
 }
 
-@Composable
-private fun SystemTTSConfiguration(
+private fun CardGroupScope.systemTTSItems(
     setting: TTSProviderSetting.SystemTTS,
     onValueChange: (TTSProviderSetting) -> Unit
 ) {
     // Speech Rate
-    FormItem(
-        label = { Text(stringResource(R.string.setting_tts_page_speech_rate)) },
-        description = { Text(stringResource(R.string.setting_tts_page_speech_rate_description)) }
+    formItem(
+        headlineContent = { Text(stringResource(R.string.setting_tts_page_speech_rate)) },
+        supportingContent = { Text(stringResource(R.string.setting_tts_page_speech_rate_description)) }
     ) {
         OutlinedNumberInput(
             value = setting.speechRate,
@@ -785,9 +826,9 @@ private fun SystemTTSConfiguration(
     }
 
     // Pitch
-    FormItem(
-        label = { Text(stringResource(R.string.setting_tts_page_pitch)) },
-        description = { Text(stringResource(R.string.setting_tts_page_pitch_description)) }
+    formItem(
+        headlineContent = { Text(stringResource(R.string.setting_tts_page_pitch)) },
+        supportingContent = { Text(stringResource(R.string.setting_tts_page_pitch_description)) }
     ) {
         OutlinedNumberInput(
             value = setting.pitch,
@@ -802,15 +843,14 @@ private fun SystemTTSConfiguration(
     }
 }
 
-@Composable
-private fun QwenTTSConfiguration(
+private fun CardGroupScope.qwenTTSItems(
     setting: TTSProviderSetting.Qwen,
     onValueChange: (TTSProviderSetting) -> Unit
 ) {
     // API Key
-    FormItem(
-        label = { Text(stringResource(R.string.setting_tts_page_api_key)) },
-        description = { Text(stringResource(R.string.setting_tts_page_api_key_description)) }
+    formItem(
+        headlineContent = { Text(stringResource(R.string.setting_tts_page_api_key)) },
+        supportingContent = { Text(stringResource(R.string.setting_tts_page_api_key_description)) }
     ) {
         OutlinedTextField(
             value = setting.apiKey,
@@ -823,9 +863,9 @@ private fun QwenTTSConfiguration(
     }
 
     // Base URL
-    FormItem(
-        label = { Text(stringResource(R.string.setting_tts_page_base_url)) },
-        description = { Text(stringResource(R.string.setting_tts_page_base_url_description)) }
+    formItem(
+        headlineContent = { Text(stringResource(R.string.setting_tts_page_base_url)) },
+        supportingContent = { Text(stringResource(R.string.setting_tts_page_base_url_description)) }
     ) {
         OutlinedTextField(
             value = setting.baseUrl,
@@ -838,17 +878,31 @@ private fun QwenTTSConfiguration(
     }
 
     // Model
-    FormItem(
-        label = { Text(stringResource(R.string.setting_tts_page_model)) },
-        description = { Text(stringResource(R.string.setting_tts_page_model_description)) }
+    val models = listOf(
+        "qwen-audio-3.0-tts-flash",
+        "qwen-audio-3.0-tts-plus",
+    )
+
+    formItem(
+        headlineContent = { Text(stringResource(R.string.setting_tts_page_model)) },
+        supportingContent = { Text(stringResource(R.string.setting_tts_page_model_description)) }
     ) {
-        OutlinedTextField(
+        SelectTextField(
             value = setting.model,
+            options = models,
             onValueChange = { newModel ->
                 onValueChange(setting.copy(model = newModel))
             },
+            onOptionSelected = { model ->
+                val defaultVoice = when (model) {
+                    "qwen-audio-3.0-tts-plus" -> "longanlingxin"
+                    "qwen-audio-3.0-tts-flash" -> "longanhuan_v3.6"
+                    else -> setting.voice
+                }
+                onValueChange(setting.copy(model = model, voice = defaultVoice))
+            },
             modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text("qwen3-tts-flash") }
+            placeholder = { Text("qwen-audio-3.0-tts-flash") }
         )
     }
 
@@ -888,15 +942,14 @@ private fun QwenTTSConfiguration(
     }
 }
 
-@Composable
-private fun GroqTTSConfiguration(
+private fun CardGroupScope.groqTTSItems(
     setting: TTSProviderSetting.Groq,
     onValueChange: (TTSProviderSetting) -> Unit
 ) {
     // API Key
-    FormItem(
-        label = { Text(stringResource(R.string.setting_tts_page_api_key)) },
-        description = { Text(stringResource(R.string.setting_tts_page_api_key_description)) }
+    formItem(
+        headlineContent = { Text(stringResource(R.string.setting_tts_page_api_key)) },
+        supportingContent = { Text(stringResource(R.string.setting_tts_page_api_key_description)) }
     ) {
         OutlinedTextField(
             value = setting.apiKey,
@@ -909,9 +962,9 @@ private fun GroqTTSConfiguration(
     }
 
     // Base URL
-    FormItem(
-        label = { Text(stringResource(R.string.setting_tts_page_base_url)) },
-        description = { Text(stringResource(R.string.setting_tts_page_base_url_description)) }
+    formItem(
+        headlineContent = { Text(stringResource(R.string.setting_tts_page_base_url)) },
+        supportingContent = { Text(stringResource(R.string.setting_tts_page_base_url_description)) }
     ) {
         OutlinedTextField(
             value = setting.baseUrl,
@@ -924,9 +977,9 @@ private fun GroqTTSConfiguration(
     }
 
     // Model
-    FormItem(
-        label = { Text(stringResource(R.string.setting_tts_page_model)) },
-        description = { Text(stringResource(R.string.setting_tts_page_model_description)) }
+    formItem(
+        headlineContent = { Text(stringResource(R.string.setting_tts_page_model)) },
+        supportingContent = { Text(stringResource(R.string.setting_tts_page_model_description)) }
     ) {
         OutlinedTextField(
             value = setting.model,
@@ -941,9 +994,9 @@ private fun GroqTTSConfiguration(
     // Voice
     val voices = listOf("austin", "natalie", "kailin")
 
-    FormItem(
-        label = { Text(stringResource(R.string.setting_tts_page_voice)) },
-        description = { Text(stringResource(R.string.setting_tts_page_voice_description)) }
+    formItem(
+        headlineContent = { Text(stringResource(R.string.setting_tts_page_voice)) },
+        supportingContent = { Text(stringResource(R.string.setting_tts_page_voice_description)) }
     ) {
         EditableDropdownField(
             value = setting.voice,
@@ -953,15 +1006,14 @@ private fun GroqTTSConfiguration(
     }
 }
 
-@Composable
-private fun XAITTSConfiguration(
+private fun CardGroupScope.xAITTSItems(
     setting: TTSProviderSetting.XAI,
     onValueChange: (TTSProviderSetting) -> Unit
 ) {
     // API Key
-    FormItem(
-        label = { Text(stringResource(R.string.setting_tts_page_api_key)) },
-        description = { Text(stringResource(R.string.setting_tts_page_api_key_description)) }
+    formItem(
+        headlineContent = { Text(stringResource(R.string.setting_tts_page_api_key)) },
+        supportingContent = { Text(stringResource(R.string.setting_tts_page_api_key_description)) }
     ) {
         OutlinedTextField(
             value = setting.apiKey,
@@ -974,9 +1026,9 @@ private fun XAITTSConfiguration(
     }
 
     // Base URL
-    FormItem(
-        label = { Text(stringResource(R.string.setting_tts_page_base_url)) },
-        description = { Text(stringResource(R.string.setting_tts_page_base_url_description)) }
+    formItem(
+        headlineContent = { Text(stringResource(R.string.setting_tts_page_base_url)) },
+        supportingContent = { Text(stringResource(R.string.setting_tts_page_base_url_description)) }
     ) {
         OutlinedTextField(
             value = setting.baseUrl,
@@ -997,9 +1049,9 @@ private fun XAITTSConfiguration(
         "leo" to "Leo"
     )
 
-    FormItem(
-        label = { Text(stringResource(R.string.setting_tts_page_voice)) },
-        description = { Text(stringResource(R.string.setting_tts_page_voice_description)) }
+    formItem(
+        headlineContent = { Text(stringResource(R.string.setting_tts_page_voice)) },
+        supportingContent = { Text(stringResource(R.string.setting_tts_page_voice_description)) }
     ) {
         EditableDropdownField(
             value = setting.voiceId,
@@ -1031,8 +1083,8 @@ private fun XAITTSConfiguration(
         "bn" to "Bengali"
     )
 
-    FormItem(
-        label = { Text("Language") },
+    formItem(
+        headlineContent = { Text("Language") },
     ) {
         EditableDropdownField(
             value = setting.language,

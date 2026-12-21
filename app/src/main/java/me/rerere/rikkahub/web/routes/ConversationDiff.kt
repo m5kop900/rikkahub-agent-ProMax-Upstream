@@ -19,7 +19,10 @@ internal fun ConversationDto.singleNodeDiffOrNull(current: ConversationDto): Nod
         isPinned != current.isPinned ||
         customSystemPrompt != current.customSystemPrompt ||
         modeInjectionIds != current.modeInjectionIds ||
-        lorebookIds != current.lorebookIds
+        lorebookIds != current.lorebookIds ||
+        config != current.config ||
+        workspaceCwd != current.workspaceCwd ||
+        folderId != current.folderId
     ) {
         return null
     }

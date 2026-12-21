@@ -22,7 +22,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.dokar.sonner.ToastType
+import me.rerere.ui.toast.ToastType
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Download01
 import me.rerere.hugeicons.stroke.View
@@ -37,10 +37,14 @@ import me.rerere.rikkahub.ui.components.webview.rememberRikkaHubAssetWebViewClie
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.theme.LocalDarkMode
-import me.rerere.rikkahub.utils.base64Encode
 import me.rerere.rikkahub.utils.escapeHtml
 import me.rerere.rikkahub.utils.exportImage
 import me.rerere.rikkahub.utils.toCssHex
+import me.rerere.ui.webview.WEB_VIEW_ASSET_URL
+import me.rerere.ui.webview.WEB_VIEW_BASE_URL
+import me.rerere.ui.webview.WebView
+import me.rerere.ui.webview.WebViewContentCache
+import me.rerere.ui.webview.rememberWebViewState
 
 @Composable
 fun Mermaid(
@@ -139,12 +143,13 @@ fun Mermaid(
             ) {
                 IconButton(
                     onClick = {
-                        navController.navigate(Screen.WebView(content = html.base64Encode()))
+                        val contentId = WebViewContentCache.store(context.cacheDir, html)
+                        navController.navigate(Screen.WebView(contentId = contentId))
                     },
                 ) {
                     Icon(
                         HugeIcons.View,
-                        contentDescription = "Preview"
+                        contentDescription = stringResource(R.string.code_block_preview)
                     )
                 }
                 IconButton(

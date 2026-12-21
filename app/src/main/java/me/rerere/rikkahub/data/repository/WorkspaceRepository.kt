@@ -4,6 +4,8 @@ import android.util.Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
@@ -13,10 +15,14 @@ import me.rerere.rikkahub.data.db.entity.WorkspaceEntity
 import me.rerere.rikkahub.data.ai.transformers.WorkspaceRuleFileMetadata
 import me.rerere.rikkahub.data.ai.transformers.WorkspaceRulesFileSource
 import me.rerere.rikkahub.utils.JsonInstant
+import me.rerere.rikkahub.utils.SecretCipher
 import me.rerere.workspace.RootfsInstallProgress
 import me.rerere.workspace.RootfsInstaller
+import me.rerere.workspace.WorkspaceBackend
+import me.rerere.workspace.WorkspaceBackgroundCommand
 import me.rerere.workspace.WorkspaceCommandResult
 import me.rerere.workspace.WorkspaceFileEntry
+import me.rerere.workspace.WorkspaceLayout
 import me.rerere.workspace.WorkspaceManager
 import me.rerere.workspace.WorkspaceProcessManager
 import me.rerere.workspace.WorkspaceShellStatus
@@ -42,6 +48,8 @@ class WorkspaceRepository(
     suspend fun checkIntegrity() = withContext(Dispatchers.IO) {
         val workspaces = dao.getAll()
         for (workspace in workspaces) {
+            // 文件不在本机的工作区 (如远程) 没有本地目录和 Rootfs
+            if (!workspace.capabilities().localFiles) continue
             val dir = manager.workspaceDir(workspace.root)
             if (!dir.exists()) {
                 Log.w(TAG, "Workspace directory missing, retaining as BROKEN: id=${workspace.id}")
@@ -50,8 +58,8 @@ class WorkspaceRepository(
             }
             manager.ensureWorkspace(workspace.root, workspace.storageModeValue())
             val statusName = workspace.shellStatus
-            if ((statusName == WorkspaceShellStatus.READY.name || statusName == WorkspaceShellStatus.INSTALLING.name)
-                && !manager.hasRootfs(workspace.root)
+            if ((statusName == WorkspaceShellStatus.READY.name || statusName == WorkspaceShellStatus.INSTALLING.name) &&
+                !manager.hasRootfs(workspace.root)
             ) {
                 Log.w(TAG, "Rootfs missing, resetting shell status: id=${workspace.id}")
                 updateShellState(workspace.id, WorkspaceShellStatus.DISABLED.name)
@@ -150,6 +158,36 @@ class WorkspaceRepository(
         return dao.getAll().any { it.id != excludeId && it.name.trim() == target }
     }
 
+    suspend fun setShellCompatibilityMode(id: String, enabled: Boolean) {
+        dao.setShellCompatibilityMode(id, enabled, System.currentTimeMillis())
+    }
+
+    /**
+     * 保存共享存储挂载列表, 路径规范化后按路径去重; 只对下次执行的命令和新开的终端生效。
+     * 新加入的路径必须是可访问的目录, 已保存的路径不再校验, 这样 SD 卡拔出后仍能删除或修改其他条目。
+     */
+    suspend fun setStorageMounts(id: String, mounts: List<WorkspaceStorageMount>) {
+        val workspace = dao.getById(id) ?: error("Workspace not found: $id")
+        require(workspace.capabilities().rootfs) { "Storage mounts are only available for local workspaces" }
+        val savedPaths = workspace.storageMountList().mapTo(HashSet()) { it.path }
+        val normalized = mounts
+            .map { it.copy(path = normalizeStorageMountPath(it.path)) }
+            .distinctBy { it.path }
+        withContext(Dispatchers.IO) {
+            normalized.filterNot { it.path in savedPaths }.forEach { mount ->
+                require(File(mount.path).isDirectory) {
+                    "Folder does not exist, or all files access is not granted: ${mount.path}"
+                }
+            }
+        }
+        dao.upsert(
+            workspace.copy(
+                storageMounts = JsonInstant.encodeToString(normalized),
+                updatedAt = System.currentTimeMillis(),
+            )
+        )
+    }
+
     suspend fun setToolApproval(id: String, toolName: String, needsApproval: Boolean): Boolean {
         val workspace = dao.getById(id) ?: return false
         val overrides = workspace.toolApprovalOverrides() + (toolName to needsApproval)
@@ -168,6 +206,7 @@ class WorkspaceRepository(
         onProgress: (RootfsInstallProgress) -> Unit = {},
     ): Boolean {
         val workspace = dao.getById(id) ?: return false
+        require(workspace.capabilities().rootfs) { "Rootfs is not available for ${workspace.type} workspaces" }
         updateShellState(workspace, WorkspaceShellStatus.INSTALLING.name)
         try {
             // runInterruptible 让协程取消转成线程中断, 打断 install 内阻塞的下载/解压循环
@@ -190,6 +229,16 @@ class WorkspaceRepository(
             Log.e(TAG, "installRootfs failed: workspace=${workspace.id}, root=${workspace.root}, url=$url", e)
             updateShellState(workspace, WorkspaceShellStatus.BROKEN.name)
             throw e
+        }
+    }
+
+    /** 工作区在执行环境内的目录约定, 工作区不存在时返回 null */
+    suspend fun layout(id: String): WorkspaceLayout? = dao.getById(id)?.let { workspace ->
+        // 只需要目录约定, 不解密凭据也不建立连接
+        if (workspace.isSsh()) {
+            workspace.sshSettings()?.let { SshWorkspaceBackend.layoutOf(it.remoteDir) }
+        } else {
+            manager.layout(workspace.extraBindMounts())
         }
     }
 
@@ -268,23 +317,41 @@ class WorkspaceRepository(
         manager.importFile(workspace.root, destinationPath, area, fileName, inputStream)
     }
 
-    suspend fun fileSize(
+    suspend fun createDirectory(
         id: String,
         area: WorkspaceStorageArea,
         path: String,
-    ): Long = withContext(Dispatchers.IO) {
-        val workspace = dao.getById(id) ?: error("Workspace not found: $id")
-        manager.fileSize(workspace.root, path, area)
-    }
+    ): WorkspaceFileEntry = withBackend(id) { it.createDirectory(area, path) }
+
+    /** 宿主机上可直接访问的文件; 没有本地落点的工作区返回 null */
+    suspend fun resolveFile(
+        id: String,
+        area: WorkspaceStorageArea,
+        path: String,
+    ): File? = withBackend(id) { it.localFile(area, path) }
 
     suspend fun exportFile(
         id: String,
         area: WorkspaceStorageArea,
         path: String,
         outputStream: OutputStream,
-    ) = withContext(Dispatchers.IO) {
-        val workspace = dao.getById(id) ?: error("Workspace not found: $id")
-        manager.exportFile(workspace.root, path, area, outputStream)
+    ) = readFromBackend(id) { it.exportFile(area, path, outputStream) }
+
+    /** 按环境内绝对路径读取文件大小, 本地工作区支持 /workspace、bind mount 与 Rootfs 内部路径 */
+    suspend fun absoluteFileSize(
+        id: String,
+        path: String,
+    ): Long = readFromBackend(id) { it.absoluteFileSize(path) }
+
+    /** 按环境内绝对路径解析宿主机上的文件, 不存在、不是文件或没有本地落点时返回 null */
+    suspend fun resolveAbsoluteFile(
+        id: String,
+        path: String,
+    ): File? = withContext(Dispatchers.IO) {
+        val workspace = dao.getById(id) ?: return@withContext null
+        runCatching { backendOf(workspace).localAbsoluteFile(path) }
+            .getOrNull()
+            ?.takeIf { it.isFile }
     }
 
     suspend fun rootfsFileSize(
@@ -398,6 +465,165 @@ class WorkspaceRepository(
         }
     }
 
+    /** 打开 SSH 工作区的交互式 shell, 阻塞到连接和 shell 都建立好, 不能在主线程调用 */
+    fun openSshShell(workspace: WorkspaceEntity, columns: Int, rows: Int): SshShell {
+        val backend = backendOf(workspace) as? SshWorkspaceBackend
+            ?: error("Not an SSH workspace: ${workspace.id}")
+        return backend.openShell(columns, rows)
+    }
+
+    private fun backendOf(workspace: WorkspaceEntity): WorkspaceBackend =
+        if (workspace.isSsh()) {
+            val settings = workspace.sshSettings() ?: error("SSH workspace config is missing: ${workspace.id}")
+            SshWorkspaceBackend(sshPool, workspace.id, settings.toConnectionConfig())
+        } else {
+            manager.backend(workspace.root, workspace.shellCompatibilityMode, workspace.extraBindMounts())
+        }
+
+    private fun SshWorkspaceSettings.toConnectionConfig() = SshConnectionConfig(
+        host = host,
+        port = port,
+        username = username,
+        authType = authType,
+        password = encryptedPassword?.let(::decryptSecret),
+        privateKey = encryptedPrivateKey?.let(::decryptSecret),
+        passphrase = encryptedPassphrase?.let(::decryptSecret),
+        remoteDir = remoteDir,
+        hostKey = hostKey,
+        jumpHost = jumpHost?.let { jump ->
+            SshJumpHostConfig(
+                host = jump.host,
+                port = jump.port,
+                username = jump.username,
+                authType = jump.authType,
+                password = jump.encryptedPassword?.let(::decryptSecret),
+                privateKey = jump.encryptedPrivateKey?.let(::decryptSecret),
+                passphrase = jump.encryptedPassphrase?.let(::decryptSecret),
+                hostKey = jump.hostKey,
+            )
+        },
+    )
+
+    /** 表单转成持久化配置并加密凭据。编辑时留空的凭据沿用 [previous] 的密文, 规则见 [encryptCredentials] */
+    private fun SshWorkspaceDraft.toSettings(previous: SshWorkspaceSettings?): SshWorkspaceSettings {
+        val remoteDir = remoteDir.trim().trimEnd('/').ifEmpty { "/" }
+        require(remoteDir.startsWith("/")) { "Remote directory must be an absolute path" }
+        require(host.isNotBlank()) { "Host is required" }
+        require(username.isNotBlank()) { "Username is required" }
+        require(port in 1..65535) { "Invalid port: $port" }
+        val credentials = encryptCredentials(
+            authType = authType,
+            password = password,
+            privateKey = privateKey,
+            passphrase = passphrase,
+            previous = previous?.let {
+                EncryptedCredentials(it.encryptedPassword, it.encryptedPrivateKey, it.encryptedPassphrase)
+            },
+        )
+        return SshWorkspaceSettings(
+            host = host.trim(),
+            port = port,
+            username = username.trim(),
+            authType = authType,
+            remoteDir = remoteDir,
+            hostKey = hostKey,
+            encryptedPassword = credentials.password,
+            encryptedPrivateKey = credentials.privateKey,
+            encryptedPassphrase = credentials.passphrase,
+            jumpHost = jumpHost?.toSettings(previous?.jumpHost),
+        )
+    }
+
+    private fun SshJumpHostDraft.toSettings(previous: SshJumpHostSettings?): SshJumpHostSettings {
+        require(host.isNotBlank()) { "Jump host is required" }
+        require(username.isNotBlank()) { "Jump host username is required" }
+        require(port in 1..65535) { "Invalid jump host port: $port" }
+        val credentials = encryptCredentials(
+            authType = authType,
+            password = password,
+            privateKey = privateKey,
+            passphrase = passphrase,
+            previous = previous?.let {
+                EncryptedCredentials(it.encryptedPassword, it.encryptedPrivateKey, it.encryptedPassphrase)
+            },
+        )
+        return SshJumpHostSettings(
+            host = host.trim(),
+            port = port,
+            username = username.trim(),
+            authType = authType,
+            hostKey = hostKey,
+            encryptedPassword = credentials.password,
+            encryptedPrivateKey = credentials.privateKey,
+            encryptedPassphrase = credentials.passphrase,
+        )
+    }
+
+    private class EncryptedCredentials(val password: String?, val privateKey: String?, val passphrase: String?)
+
+    /**
+     * 只保留当前认证方式需要的凭据并加密, 留空的沿用 [previous] 的密文;
+     * 私钥口令跟随私钥: 换了新私钥就以表单为准, 沿用旧私钥时口令留空也沿用。
+     */
+    private fun encryptCredentials(
+        authType: SshAuthType,
+        password: String,
+        privateKey: String,
+        passphrase: String,
+        previous: EncryptedCredentials?,
+    ): EncryptedCredentials {
+        val keepPrivateKey = privateKey.isBlank()
+        return EncryptedCredentials(
+            password = if (authType == SshAuthType.PASSWORD) {
+                password.takeIf { it.isNotEmpty() }?.let(SecretCipher::encrypt) ?: previous?.password
+            } else {
+                null
+            },
+            privateKey = if (authType == SshAuthType.PRIVATE_KEY) {
+                privateKey.takeIf { it.isNotBlank() }?.let { SecretCipher.encrypt(it.trim()) } ?: previous?.privateKey
+            } else {
+                null
+            },
+            passphrase = when {
+                authType != SshAuthType.PRIVATE_KEY -> null
+                passphrase.isNotEmpty() -> SecretCipher.encrypt(passphrase)
+                keepPrivateKey -> previous?.passphrase
+                else -> null
+            },
+        )
+    }
+
+    private fun decryptSecret(value: String): String = try {
+        SecretCipher.decrypt(value)
+    } catch (e: Exception) {
+        throw IOException(
+            "Saved SSH credentials cannot be decrypted (for example after restoring a backup on another device). " +
+                "Re-enter them in the workspace settings.",
+            e,
+        )
+    }
+
+    /**
+     * 读操作: 取消时中断线程, 远程读取卡在网络上时也能及时返回。
+     * 中途放弃没有副作用; 写操作被打断会留下写了一半的文件, 走 [withBackend] 照常执行完。
+     */
+    private suspend fun <T> readFromBackend(id: String, block: (WorkspaceBackend) -> T): T {
+        val workspace = dao.getById(id) ?: error("Workspace not found: $id")
+        return try {
+            runInterruptible(Dispatchers.IO) { block(backendOf(workspace)) }
+        } catch (e: Exception) {
+            // 被中断的读取会抛出 JSch 包装过的 IO 异常, 已取消时统一按取消处理, 免得被当成连接失败
+            currentCoroutineContext().ensureActive()
+            throw e
+        }
+    }
+
+    private suspend fun <T> withBackend(id: String, block: (WorkspaceBackend) -> T): T =
+        withContext(Dispatchers.IO) {
+            val workspace = dao.getById(id) ?: error("Workspace not found: $id")
+            block(backendOf(workspace))
+        }
+
     private suspend fun restoreShellState(workspace: WorkspaceEntity) {
         updateShellState(workspace.id, workspace.shellStatus)
     }
@@ -440,6 +666,7 @@ class WorkspaceRepository(
 
     companion object {
         private const val TAG = "WorkspaceRepository"
+        private const val MAX_PREVIEW_BYTES = 512L * 1024
     }
 
     private fun WorkspaceEntity.storageModeValue(): WorkspaceStorageMode =

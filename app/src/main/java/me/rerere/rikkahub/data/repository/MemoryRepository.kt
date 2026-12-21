@@ -3,6 +3,8 @@ package me.rerere.rikkahub.data.repository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import me.rerere.rikkahub.data.db.dao.MemoryDAO
 import me.rerere.rikkahub.data.db.dao.MemoryV2Dao
 import me.rerere.rikkahub.data.db.entity.MemoryEntity
@@ -29,6 +31,7 @@ class MemoryRepository(
 ) {
     companion object {
         const val GLOBAL_MEMORY_ID = "__global__"
+        const val NEW_FILE_VERSION = "new"
     }
 
     fun getMemoriesOfAssistantFlow(assistantId: String): Flow<List<AssistantMemory>> =
@@ -476,6 +479,101 @@ class MemoryRepository(
         val memory = memoryDAO.getMemoryById(id, scopeId) ?: error("Memory record #$id not found")
         return memory.toAssistantMemory()
     }
+
+    suspend fun deleteFile(
+        assistantId: String,
+        path: String,
+        ifVersion: String? = null,
+    ): MemoryWriteResult = writeLock.withLock {
+        val normalized = MemoryFile.normalizePath(path) ?: return invalidPath(path)
+        val current = memoryDAO.getFile(assistantId, normalized)?.toMemoryFile()
+        if (current == null || (ifVersion != null && ifVersion != current.version)) {
+            return MemoryWriteResult.Conflict(current)
+        }
+        memoryDAO.deleteFile(assistantId, normalized)
+        MemoryWriteResult.Success(null)
+    }
+
+    suspend fun deleteFilesOfAssistant(assistantId: String) {
+        memoryDAO.deleteFilesOfAssistant(assistantId)
+    }
+
+    suspend fun copyFiles(fromAssistantId: String, toAssistantId: String) {
+        val files = memoryDAO.getFilesOfAssistant(fromAssistantId)
+        if (files.isEmpty()) return
+        memoryDAO.upsertFiles(files.map { it.copy(assistantId = toAssistantId) })
+    }
+
+    private sealed interface Edit {
+        data class Content(val content: String) : Edit
+        data class Reject(val reason: String) : Edit
+    }
+
+    private suspend fun update(
+        assistantId: String,
+        path: String,
+        ifVersion: String?,
+        allowCreate: Boolean = false,
+        edit: (current: String) -> Edit,
+    ): MemoryWriteResult = writeLock.withLock {
+        val normalized = MemoryFile.normalizePath(path) ?: return invalidPath(path)
+        val current = memoryDAO.getFile(assistantId, normalized)?.toMemoryFile()
+        val versionMatches = when (ifVersion) {
+            null -> current != null || allowCreate
+            NEW_FILE_VERSION -> current == null && allowCreate
+            else -> current?.version == ifVersion
+        }
+        if (!versionMatches) return MemoryWriteResult.Conflict(current)
+
+        val content = when (val result = edit(current?.content.orEmpty())) {
+            is Edit.Reject -> return MemoryWriteResult.Rejected(result.reason)
+            is Edit.Content -> result.content
+        }
+        // 只拦会让文件变大的超限写入：迁移来的旧记忆可能本来就超限，得允许一点点删小
+        val size = content.toByteArray().size
+        if (size > MemoryFile.MAX_BYTES && size > current?.content?.toByteArray()?.size ?: 0) {
+            return MemoryWriteResult.Rejected(
+                "$normalized would exceed the ${MemoryFile.MAX_BYTES / 1024}KB limit. " +
+                    "Merge duplicates and drop outdated details instead of adding more."
+            )
+        }
+        val entity = MemoryFileEntity(
+            assistantId = assistantId,
+            path = normalized,
+            content = content,
+            updatedAt = System.currentTimeMillis(),
+        )
+        memoryDAO.upsertFile(entity)
+        MemoryWriteResult.Success(entity.toMemoryFile())
+    }
+
+    private fun invalidPath(path: String) = MemoryWriteResult.Rejected(
+        "Invalid path \"$path\". Use an absolute path ending in .md, e.g. /topics/food.md."
+    )
+}
+
+/** 助手读写的记忆库：开启全局记忆后所有助手共用一份 */
+val Assistant.memoryId: String
+    get() = if (useGlobalMemory) MemoryRepository.GLOBAL_MEMORY_ID else id.toString()
+
+private fun MemoryFileEntity.toMemoryFile() = MemoryFile(path = path, content = content, updatedAt = updatedAt)
+
+// 删掉的是完整一行时连换行一起去掉，不留空行
+private fun String.replaceAt(index: Int, length: Int, replacement: String): String {
+    var start = index
+    var end = index + length
+    if (replacement.isEmpty()) {
+        val atLineStart = start == 0 || this[start - 1] == '\n'
+        val atLineEnd = end == this.length || this[end] == '\n'
+        if (atLineStart && atLineEnd) {
+            if (end < this.length) {
+                end++
+            } else if (start > 0) {
+                start--
+            }
+        }
+    }
+    return substring(0, start) + replacement + substring(end)
 }
 
 data class MemoryRelationReviewRecord(
