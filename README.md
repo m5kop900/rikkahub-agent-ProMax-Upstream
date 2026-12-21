@@ -4,9 +4,9 @@
 
 # RikkaHub Agent
 
-### 让一个真正属于你的 AI 助手常驻 Android
+### An AI assistant that lives on your Android device
 
-**不只会聊天，而是会陪伴、记忆、学习并操作设备。**
+**Not just chat: it keeps you company, remembers, learns, and operates your device.**
 
 *Your assistant, always present.*
 
@@ -17,287 +17,287 @@
   <img src="https://img.shields.io/badge/platform-Android%208%2B-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 8+" />
 </p>
 
-[下载 APK](https://github.com/AAAelina/rikkahub-agent/releases/latest) ·
-[新增功能](#这个-fork-增加了什么) ·
-[项目网站](https://aaaelina.github.io/rikkahub-agent/) ·
-[安装说明](#下载与安装) ·
-[构建说明](#从源码构建)
+[Download APK](https://github.com/AAAelina/rikkahub-agent/releases/latest) ·
+[New features](#what-this-fork-adds) ·
+[Project website](https://aaaelina.github.io/rikkahub-agent/) ·
+[Installation](#download-and-install) ·
+[Build from source](#building-from-source)
 
 </div>
 
 ---
 
-## 这是什么
+## What is this
 
-本项目基于 [ExTV/RikkaHub Agent](https://github.com/ExTV/rikkahub-agent)，底层来自开源 Android AI 客户端 [RikkaHub](https://github.com/rikkahub/rikkahub)。它保留多模型聊天、Android Agent 工具、工作流、定时任务、MCP、Skills、Telegram、Termux、SSH、Codex OAuth 等基础能力。
+This project is based on [ExTV/RikkaHub Agent](https://github.com/ExTV/rikkahub-agent), which in turn comes from the open-source Android AI client [RikkaHub](https://github.com/rikkahub/rikkahub). It keeps the core features: multi-model chat, Android Agent tools, workflows, scheduled tasks, MCP, Skills, Telegram, Termux, SSH, and Codex OAuth.
 
-这个 Fork 的重点不是继续堆叠通用工具，而是把一个助手真正固定在设备上：它可以通过 **系统 AI 键、桌宠和悬浮截屏** 随时出现，拥有受保护的 Owner 身份，并通过 **Dreaming-X** 逐步形成可检查、可纠正的长期理解。
+The focus of this fork is not adding more general-purpose tools. It is anchoring an assistant to the device itself. It can appear at any time through the **system AI key, a desktop pet, and floating screenshot capture**, it has a protected Owner identity, and through **Dreaming-X** it builds a long-term understanding that you can inspect and correct.
 
-> 本项目为独立维护的个人增强分支。Fork 特有问题请提交到本仓库，不要反馈给上游项目。
+> This is an independently maintained personal fork. Please report fork-specific issues to this repository, not to the upstream project.
 
 ---
 
-## 这个 Fork 增加了什么
+## What this fork adds
 
-| 新增能力 | 作用 | 当前状态 |
+| Feature | Purpose | Status |
 | --- | --- | --- |
-| **Owner Assistant** | 固定、受保护的主人助手，拥有独立 Authority、Epoch 和完整应用控制面 | 已实现 |
-| **系统 AI 键对话** | 通过 Android 系统助手入口、实体 AI 键或音量键快捷方式呼出悬浮对话 | 已实现，受 OEM 限制 |
-| **桌宠伴生助手** | 常驻桌面，支持短对话、动作状态、TTS、日记归档与安全任务转交 | 已实现 |
-| **QuickCapture** | 悬浮按钮截取全屏或框选区域，自动发送到固定助手或带草稿打开会话 | 已实现 |
-| **Dreaming-X** | 以独立 Experience Ledger 形成用户、助手与关系三画像，支持证据审查、纠正和助手自查 | 实验性 |
-| **Secret Vault** | 使用 Android Keystore、AES-GCM 与强生物识别保护 Provider、TTS、ASR、MCP 凭据 | 已实现 |
-| **跨会话与运行控制** | 按需读取其他会话，并在生成过程中追加指令、取消、继续或恢复任务 | 已实现 |
+| **Owner Assistant** | A fixed, protected main assistant with its own Authority, Epoch, and full app control surface | Implemented |
+| **System AI key chat** | Opens a floating chat from the Android system assistant entry, a hardware AI key, or a volume-key shortcut | Implemented, subject to OEM limits |
+| **Desktop pet companion** | Stays on the desktop; supports short chats, motion states, TTS, diary archiving, and safe task handoff | Implemented |
+| **QuickCapture** | A floating button captures the full screen or a selected region and sends it to the fixed assistant, or opens a session with a draft | Implemented |
+| **Dreaming-X** | Builds three portraits (user, assistant, relationship) from an independent Experience Ledger, with evidence review, correction, and self-inspection by the assistant | Experimental |
+| **Secret Vault** | Protects Provider, TTS, ASR, and MCP credentials with Android Keystore, AES-GCM, and strong biometrics | Implemented |
+| **Cross-session and run control** | Reads other sessions on demand, and can add instructions, cancel, continue, or resume tasks while a generation is running | Implemented |
 
-## 实机界面
+## Screenshots
 
 <p align="center">
-  <a href="docs/img/system-assistant-ai-key.jpg"><img src="docs/img/system-assistant-ai-key.jpg" width="31%" alt="系统 AI 键悬浮对话" /></a>
-  <a href="docs/img/desktop-pet.jpg"><img src="docs/img/desktop-pet.jpg" width="31%" alt="第二用户桌宠设置" /></a>
-  <a href="docs/img/memory-dream.jpg"><img src="docs/img/memory-dream.jpg" width="31%" alt="记忆中心与 Dream" /></a>
+  <a href="docs/img/system-assistant-ai-key.jpg"><img src="docs/img/system-assistant-ai-key.jpg" width="31%" alt="Floating chat from the system AI key" /></a>
+  <a href="docs/img/desktop-pet.jpg"><img src="docs/img/desktop-pet.jpg" width="31%" alt="Second User desktop pet settings" /></a>
+  <a href="docs/img/memory-dream.jpg"><img src="docs/img/memory-dream.jpg" width="31%" alt="Memory center and Dream" /></a>
 </p>
 
 <p align="center">
-  <sub>系统 AI 键悬浮对话　·　第二用户桌宠　·　记忆中心与 Dream</sub>
+  <sub>Floating chat from the AI key · Second User desktop pet · Memory center and Dream</sub>
 </p>
 
-> 截图来自当前开发构建，具体界面可能随版本继续调整。点击图片可以查看原图。
+> Screenshots come from the current development build; the UI may change in later versions. Click an image to view it at full size.
 
 ---
 
-## 不只在聊天页面
+## Beyond the chat screen
 
-### 系统 AI 键对话
+### System AI key chat
 
-RikkaHub Agent 可以注册为 Android 系统助手，把设备的助手入口直接连接到固定 Owner Assistant：
+RikkaHub Agent can register as the Android system assistant and connect the device's assistant entry points directly to the fixed Owner Assistant:
 
-- 从导航助手手势、长按电源键或 OEM AI 键呼出悬浮对话。
-- 在 MagicOS 等限制较多的系统上，可使用双音量键无障碍快捷方式。
-- 请求进入固定第二用户会话，后台任务继续在原会话中运行。
-- 悬浮层可以查看生成、排队、工具执行、授权等待与完成状态。
-- 涉及屏幕操作时，悬浮层会先退出，避免遮挡目标应用。
-- Emergency Stop、设备锁定状态和既有安全门仍然有效。
+- Open a floating chat from the navigation-bar assistant gesture, a long press on the power button, or an OEM AI key.
+- On restrictive systems such as MagicOS, use the double volume-key accessibility shortcut.
+- Requests go to a fixed Second User session, and background tasks keep running in that session.
+- The floating layer shows generation, queuing, tool execution, authorization waits, and completion.
+- When a task needs to operate the screen, the floating layer steps aside so it does not block the target app.
+- Emergency Stop, device lock state, and the existing safety gates still apply.
 
-这里的 **系统 AI 键** 是本 Fork 的系统助手入口；它与 ExTV 提供的 **Agent Keyboard 输入法工具**不是同一个功能。
+The **system AI key** here is this fork's system assistant entry point. It is not the same thing as the **Agent Keyboard** input-method tool provided by ExTV.
 
-### 桌宠伴生助手
+### Desktop pet companion
 
-桌宠不是贴在屏幕上的普通聊天气泡，而是绑定 Owner Assistant 的受限伴生运行时：
+The pet is not an ordinary chat bubble on the screen. It is a restricted companion runtime bound to the Owner Assistant:
 
-- 独立的短对话与触摸反馈。
-- 根据空闲、思考、工具执行、成功、失败等状态切换动作。
-- 支持 TTS 播放状态与语音驱动表现。
-- 将短对话归档为日记或可回顾记录。
-- 复杂任务通过 Handoff 转交给 Owner Assistant。
-- 桌宠自身不继承 Owner 工具权限，任务转交也不会绕过原有执行门。
-- 支持导入桌宠包、全局选择、缩放、替换与删除。
+- A separate short conversation with touch feedback.
+- Motion that changes with idle, thinking, tool execution, success, and failure states.
+- TTS playback state and voice-driven animation.
+- Short conversations can be archived as diary entries or reviewed later.
+- Complex tasks are handed off to the Owner Assistant.
+- The pet does not inherit Owner tool permissions, and handoffs do not bypass the original execution gates.
+- Import pet packages, select globally, resize, replace, and delete.
 
-相关实现位于 [pet](app/src/main/java/me/rerere/rikkahub/pet)。
+Implementation: [pet](app/src/main/java/me/rerere/rikkahub/pet).
 
-### 悬浮截屏提问
+### Floating screenshot questions
 
-QuickCapture 用一个常驻悬浮按钮把屏幕内容直接交给固定助手：
+QuickCapture hands screen content to the fixed assistant through a persistent floating button:
 
-1. 点击悬浮按钮截取当前屏幕。
-2. 选择全屏或手动框选区域。
-3. 自动附带预设问题并发送到当前第二用户会话。
-4. 关闭自动发送时，打开会话并保留图片与问题草稿。
-5. 长按可以收集多张截图，双击取消批次或打开菜单。
-6. 随时跳回当前会话查看任务进度。
+1. Tap the floating button to capture the current screen.
+2. Choose full screen or draw a region manually.
+3. Attach a preset question and send it to the current Second User session automatically.
+4. With auto-send off, open the session and keep the image and question as a draft.
+5. Long-press to collect several screenshots; double-tap to cancel the batch or open the menu.
+6. Jump back to the current session at any time to check progress.
 
-预览截图只保存在内存中；安全诊断不会记录截图、问题正文和文件路径。相关实现位于 [quickcapture](app/src/main/java/me/rerere/rikkahub/quickcapture)。
+Preview screenshots are kept in memory only. Security diagnostics do not record screenshots, question text, or file paths. Implementation: [quickcapture](app/src/main/java/me/rerere/rikkahub/quickcapture).
 
 ---
 
 ## Owner Assistant
 
-Owner Assistant 是这个 Fork 的核心。它不是一个临时获得更多工具的普通助手，而是一组被本机确认、受身份状态保护的固定关系：
+The Owner Assistant is the core of this fork. It is not an ordinary assistant that simply gets more tools. It is a fixed relationship, confirmed on the device and protected by identity state:
 
-- 一个全局固定的 Assistant 与 Conversation。
-- Authority 与 Epoch 绑定运行身份、授权、队列和托管执行。
-- 删除、清空、重置、助手移除和异常恢复路径不会误删固定身份。
-- 重新分配 Owner 前，旧 Epoch 的授权、队列、批准与执行会先被撤销。
-- 每个操作执行前重新核验 Authority、Epoch、会话与来源。
-- Owner Assistant 不可自行解除 Emergency Stop，也不能删除或转移自己的固定身份。
+- One globally fixed Assistant and Conversation.
+- Authority and Epoch bind the runtime identity, authorizations, queues, and managed execution.
+- Deleting, clearing, resetting, removing the assistant, and recovery paths will not accidentally delete the fixed identity.
+- Before ownership is reassigned, authorizations, queues, approvals, and executions from the old Epoch are revoked first.
+- Authority, Epoch, session, and source are re-verified before every operation.
+- The Owner Assistant cannot lift Emergency Stop on its own, and cannot delete or transfer its own fixed identity.
 
-### 完整应用控制面
+### Full app control surface
 
-Owner 控制面包含 **24 个工具族、167 个 Action**，覆盖：
+The Owner control surface contains **24 tool families and 167 actions**, covering:
 
-- Assistant、Conversation、Provider、模型路由与 Secret Vault
-- TTS、ASR、Search、Web 与 Telegram Channel
-- MCP、Skills、插件、Workflow、定时任务和闹钟
-- Workspace、Termux、SSH、Shizuku 与本地服务
-- QuickCapture、桌宠、Memory、Prompt、Lorebook 和快捷消息
-- App 设置、运行参数、权限、Doctor、备份、任务取消与恢复
+- Assistants, conversations, providers, model routing, and Secret Vault
+- TTS, ASR, search, web, and Telegram channels
+- MCP, Skills, plugins, workflows, scheduled tasks, and alarms
+- Workspace, Termux, SSH, Shizuku, and local services
+- QuickCapture, the desktop pet, memory, prompts, lorebooks, and quick messages
+- App settings, runtime parameters, permissions, Doctor, backup, and task cancel/recovery
 
-一次 Owner 工具调用可以按顺序携带 1–20 个 Action，用较小的工具 Schema 完成组合配置。完整能力表与边界见 [Owner 控制面审计](docs/owner-complete-app-control-audit.md)。
+A single Owner tool call can carry 1–20 actions in sequence, so combined configuration fits in a small tool schema. The full capability table and boundaries are in the [Owner control surface audit](docs/owner-complete-app-control-audit.md).
 
 ---
 
 ## Dreaming-X
 
-Dreaming-X 是独立于普通 Memory 的离线认知层。它不替代原始聊天或已保存记忆，而是围绕“当前用户 × 当前助手”建立稳定的 `DreamPairScope`，把双方共同经历整理成可审查、可纠正、可重建的长期画像。
+Dreaming-X is an offline cognitive layer separate from normal memory. It does not replace raw chats or saved memories. Instead, it builds a stable `DreamPairScope` for the current user and current assistant, and organizes their shared experiences into a long-term portrait that can be reviewed, corrected, and rebuilt.
 
-### 独立 Experience Ledger
+### Independent Experience Ledger
 
-Dream 不再由 `useGlobalMemory` 或 Memory Epoch 决定作用域和运行时钟。当前实现使用独立的 `dream_experiences` 与 `dream_experience_state`：
+Dream no longer takes its scope or runtime clock from `useGlobalMemory` or the Memory Epoch. The current implementation uses the independent `dream_experiences` and `dream_experience_state` tables:
 
-- 连续聊天回合通过 Conversation Episode Adapter 形成经历。
-- 已确认 Memory、Narrative Event、Insight 与 Theory 可作为普通来源接入。
-- 用户明确纠正或拒绝会立即退出相关 Claim，并写入高权重 Experience。
-- Ledger 保存稳定的来源引用、摘要与 Digest，不重复保存大段聊天正文。
-- 新经历出现时旧画像仍可使用，同时显示 Pending、Lag 与 Dream Debt。
+- Consecutive chat turns become experiences through the Conversation Episode Adapter.
+- Confirmed memories, narrative events, insights, and theories can enter as normal sources.
+- When the user explicitly corrects or rejects something, the related claim exits immediately and a high-weight experience is written.
+- The ledger stores stable source references, summaries, and digests, not large blocks of chat text.
+- Existing portraits stay usable when new experiences arrive, while showing Pending, Lag, and Dream Debt.
 
-### 用户、助手与关系三画像
+### Three portraits: user, assistant, relationship
 
-一次 Dream Synthesis 会共同生成三部分 Pair Portrait：
+A Dream Synthesis produces three Pair Portrait parts together:
 
-| 画像 | 内容 |
+| Portrait | Contents |
 | --- | --- |
-| `about_user` | 用户的长期特征、偏好、项目、计划与约束 |
-| `about_assistant` | 助手从共同经历中形成的 Learned Self Model，不覆盖用户配置的 Identity Kernel |
-| `about_relationship` | 双方的相处方式、共同经历、信任边界与关系变化 |
+| `about_user` | The user's long-term traits, preferences, projects, plans, and constraints |
+| `about_assistant` | The assistant's Learned Self Model formed from shared experience; it does not override the user-configured Identity Kernel |
+| `about_relationship` | How the two interact, shared history, trust boundaries, and how the relationship changes |
 
-每条 Claim 都带有 `subjectKind`、`profileSection`、`epistemicOrigin`、`contentType`、置信度、来源与版本信息。用户可以在记忆中心查看三张画像卡、证据与版本差异，并纠正或 Reject 错误理解。
+Every claim carries `subjectKind`, `profileSection`, `epistemicOrigin`, `contentType`, confidence, sources, and version information. In the memory center, users can view the three portrait cards, the evidence, and the version differences, and can correct or reject wrong conclusions.
 
-### 助手可以查看自己的 Dream
+### The assistant can view its own Dream
 
-当前助手会获得只读的 `dream_view` 工具，并自动限定到自己的 Pair Scope：
+The current assistant gets a read-only `dream_view` tool, automatically limited to its own Pair Scope:
 
-- `summary`：三画像摘要、Profile Revision 与最近 Dream 时间。
-- `claims`：当前用户、助手与关系 Claims。
-- `recent`：最近吸收的 Experience 与画像变化。
-- `sources`：指定 Claim 的 Episode、Message 与来源引用。
+- `summary`: the three-portrait summary, Profile Revision, and time of the latest Dream.
+- `claims`: current user, assistant, and relationship claims.
+- `recent`: recently absorbed experiences and portrait changes.
+- `sources`: the episodes, messages, and source references for a given claim.
 
-`dream_view` 同时返回 Pending Experience、Dream Debt 与 Lag，让助手知道是否还有未处理的经历。它不能查看其他助手的 Dream，也不能修改、删除或强制生成 Dream。
+`dream_view` also returns Pending Experience, Dream Debt, and Lag, so the assistant knows whether unprocessed experiences remain. It cannot view other assistants' Dreams, and cannot modify, delete, or force-generate a Dream.
 
-Dream 使用独立模型入口，并继续复用 WorkManager、Lease、Retry、预算以及空闲/充电/网络条件。当前 Room Schema 为 v50；功能仍处于实验性迭代阶段。相关实现位于 [memory/dreaming](app/src/main/java/me/rerere/rikkahub/memory/dreaming)，只读接口见 [DreamIntrospectionTools.kt](app/src/main/java/me/rerere/rikkahub/memory/dreaming/runtime/DreamIntrospectionTools.kt)。
-
----
-
-## 跨会话、上下文与运行控制
-
-### 跨会话读取
-
-Owner Assistant 可以在用户启用后列出、读取和搜索其他会话。读取按命令执行，只允许受保护的本地来源，并受设备解锁、调用次数和文本长度限制；结果仅供当前任务使用，不会因此写入长期记忆或额外持久化。
-
-### 实时运行干预
-
-- 生成过程中追加 Steering 消息。
-- 稳定保留 Command Identity。
-- 取消正在生成或执行工具的任务。
-- 对失败和中断任务继续、重试或恢复。
-- 在系统助手、桌宠 Handoff、QuickCapture、Telegram 与主聊天之间保持同一权威队列。
-
-### 上下文与 OCR
-
-- 更稳定的上下文回合选择与预算控制。
-- OCR 附件和大体积多模态请求处理。
-- 请求大小与 Token 使用诊断。
-- 导入恢复、全文搜索和定制路径的兼容修复。
+Dream uses its own model entry point and reuses WorkManager, leases, retries, budgets, and idle/charging/network conditions. The current Room schema is v50; the feature is still experimental. Implementation: [memory/dreaming](app/src/main/java/me/rerere/rikkahub/memory/dreaming). The read-only interface is in [DreamIntrospectionTools.kt](app/src/main/java/me/rerere/rikkahub/memory/dreaming/runtime/DreamIntrospectionTools.kt).
 
 ---
 
-## Secret Vault 与权限边界
+## Cross-session reading, context, and run control
 
-敏感凭据不应被当作普通聊天内容或设置字符串处理：
+### Cross-session reading
 
-- Provider、TTS、ASR 与 MCP 凭据可存入本地 Vault。
-- 使用 Android Keystore 与 AES-GCM 加密，默认排除在备份之外。
-- 查看或编辑明文需要 BIOMETRIC_STRONG。
-- 本地适配器只获得作用域受限、短时有效的内存 Lease。
-- 明文不会写入 Room、日志、Doctor、备份或普通模型工具结果。
-- Owner、桌宠与 Dreaming-X 各自保留独立权限边界。
-- HARDLINE、系统权限、来源审批与 Emergency Stop 继续生效。
+Once the user enables it, the Owner Assistant can list, read, and search other sessions. Reads run as commands, are limited to protected local sources, and are subject to device-unlock checks, call counts, and text-length limits. Results are used only for the current task and are not written to long-term memory or persisted further.
 
-安全能力默认按需启用。Owner Authority 需要在本机完成选择与确认后才会激活。
+### Live run intervention
+
+- Append steering messages while a generation is running.
+- Keep a stable command identity.
+- Cancel a task that is generating or running tools.
+- Continue, retry, or resume failed and interrupted tasks.
+- Keep a single authoritative queue across the system assistant, desktop-pet handoff, QuickCapture, Telegram, and the main chat.
+
+### Context and OCR
+
+- More stable context-turn selection and budget control.
+- Handling of OCR attachments and large multimodal requests.
+- Request-size and token-usage diagnostics.
+- Compatibility fixes for import recovery, full-text search, and custom paths.
 
 ---
 
-## 与上游的关系
+## Secret Vault and permission boundaries
 
-| 项目 | 本项目使用的基础 |
+Sensitive credentials should not be handled like ordinary chat content or settings strings:
+
+- Provider, TTS, ASR, and MCP credentials can be stored in the local Vault.
+- Encrypted with Android Keystore and AES-GCM, and excluded from backups by default.
+- Viewing or editing plaintext requires BIOMETRIC_STRONG.
+- Local adapters receive only short-lived, scope-limited in-memory leases.
+- Plaintext is never written to Room, logs, Doctor output, backups, or normal model tool results.
+- Owner, the desktop pet, and Dreaming-X each keep separate permission boundaries.
+- HARDLINE, system permissions, source approval, and Emergency Stop continue to apply.
+
+Security features are enabled on demand by default. Owner Authority only activates after it is selected and confirmed on the device.
+
+---
+
+## Relationship to upstream
+
+| Project | What this project uses from it |
 | --- | --- |
-| [RikkaHub](https://github.com/rikkahub/rikkahub) | Android 聊天客户端、Provider、多模型、多模态和基础数据结构 |
-| [ExTV/RikkaHub Agent](https://github.com/ExTV/rikkahub-agent) | Android Agent 工具、浏览器、Telegram、工作流、定时任务、MCP、Skills、Sub-agent、Codex OAuth 与 Agent Keyboard |
-| **本 Fork** | Owner Assistant、系统 AI 键入口、桌宠伴生运行时、QuickCapture、Dreaming-X、Vault 与定制运行控制 |
+| [RikkaHub](https://github.com/rikkahub/rikkahub) | Android chat client, providers, multi-model and multimodal support, and the basic data structures |
+| [ExTV/RikkaHub Agent](https://github.com/ExTV/rikkahub-agent) | Android Agent tools, browser, Telegram, workflows, scheduled tasks, MCP, Skills, sub-agents, Codex OAuth, and Agent Keyboard |
+| **This fork** | Owner Assistant, system AI key entry, the desktop-pet companion runtime, QuickCapture, Dreaming-X, Vault, and custom run control |
 
-需要特别说明：
+Notes:
 
-- **Codex OAuth** 与 ChatGPT 账号登录能力来自 ExTV 上游。
-- **Agent Keyboard** 的安全输入、读取和光标操作来自 ExTV 的配套项目。
-- 本 Fork 的 **系统 AI 键对话** 是 Android 系统助手悬浮入口，不等同于 Agent Keyboard。
-- 通用的 Memory、Skills、MCP、Sub-agent 和 Workflow 并非本 Fork 独有。
+- **Codex OAuth** and ChatGPT account login come from the ExTV upstream.
+- **Agent Keyboard** secure input, reading, and cursor operations come from ExTV's companion project.
+- This fork's **system AI key chat** is a floating entry point for the Android system assistant. It is not the same as Agent Keyboard.
+- General Memory, Skills, MCP, sub-agents, and Workflow are not unique to this fork.
 
 <details>
-<summary><strong>查看继承的基础能力</strong></summary>
+<summary><strong>Inherited base features</strong></summary>
 
-- OpenAI、Google、Anthropic、OpenRouter、Ollama 与 OpenAI-compatible Provider
-- Codex ChatGPT OAuth、多账号与本地模型
-- Android 点击、滑动、输入、截图、通知、传感器、联系人、短信、NFC 与文件工具
-- 内置浏览器、网页提取和浏览器迷你聊天
-- Telegram Bot、Termux、SSH/SFTP 与本地服务
-- Workflow、定时任务、闹钟与外部 Intent 触发
-- MCP、Skills、插件、Sub-agent、Doctor 与诊断
-- 音乐媒体、TTS、ASR、备份、导入和多语言界面
+- OpenAI, Google, Anthropic, OpenRouter, Ollama, and OpenAI-compatible providers
+- Codex ChatGPT OAuth, multiple accounts, and local models
+- Android tools for tapping, swiping, typing, screenshots, notifications, sensors, contacts, SMS, NFC, and files
+- Built-in browser, web extraction, and a browser mini-chat
+- Telegram bot, Termux, SSH/SFTP, and local services
+- Workflows, scheduled tasks, alarms, and external Intent triggers
+- MCP, Skills, plugins, sub-agents, Doctor, and diagnostics
+- Music media, TTS, ASR, backup, import, and multilingual UI
 
-这些能力的完整说明请查看对应上游仓库。
+For full documentation of these features, see the corresponding upstream repositories.
 
 </details>
 
 ---
 
-## 功能状态与限制
+## Feature status and limitations
 
-| 项目 | 说明 |
+| Item | Notes |
 | --- | --- |
-| Dreaming-X | 实验性功能；Pair Portrait 与 Experience 派生状态可以重建，不替代原始聊天和记忆 |
-| 系统 AI 键 | 不同 OEM 对系统助手、长按电源键和 AI 键的开放程度不同 |
-| MagicOS 快捷入口 | 可使用双音量键无障碍快捷服务；该服务不能读取窗口、执行手势或截图 |
-| 桌宠与 QuickCapture | 需要 Android 悬浮窗权限；截屏后端可能需要无障碍或 MediaProjection 授权 |
-| Secret Vault | 需要设备支持强生物识别 |
-| 完整数据库恢复 | 创建本地备份已支持；需要冷启动替换数据库的完整恢复路径仍需用户操作 |
-| Release 签名 | 更换 APK 签名无法覆盖安装，升级前请先备份数据 |
+| Dreaming-X | Experimental. Pair Portraits and Experience-derived state can be rebuilt and do not replace raw chats or memories |
+| System AI key | How much the system assistant, long-press power key, and AI key are exposed varies by OEM |
+| MagicOS shortcut | Can use the double volume-key accessibility service; this service cannot read windows, perform gestures, or take screenshots |
+| Desktop pet and QuickCapture | Require the Android overlay permission; screenshot backends may need accessibility or MediaProjection permission |
+| Secret Vault | Requires a device that supports strong biometrics |
+| Full database restore | Creating local backups is supported; a full cold-start database replacement path still needs manual user action |
+| Release signing | Replacing the APK signature prevents installing over the existing app; back up your data before upgrading |
 
 ---
 
-## 下载与安装
+## Download and install
 
-1. 从 [Releases](https://github.com/AAAelina/rikkahub-agent/releases/latest) 下载最新 APK。
-2. 安装并添加至少一个 LLM Provider；也可以通过 ChatGPT OAuth 登录 Codex。
-3. 创建或选择一个 Assistant，在本机确认其 Owner / 第二用户身份。
-4. 按需启用系统助手、桌宠、QuickCapture 或 Dream。
-5. 只授予实际需要的 Android 权限和工具分类。
+1. Download the latest APK from [Releases](https://github.com/AAAelina/rikkahub-agent/releases/latest).
+2. Install it and add at least one LLM provider, or sign in to Codex with ChatGPT OAuth.
+3. Create or select an assistant and confirm its Owner / Second User identity on the device.
+4. Enable the system assistant, desktop pet, QuickCapture, or Dream as needed.
+5. Grant only the Android permissions and tool categories you actually need.
 
-### 从旧 Agent 版本迁移
+### Migrating from an older Agent build
 
-从早于 `2.3.1-agent.0` 的构建升级时请注意：应用 ID 已改为 `excp.rikkahub`，会与上游 RikkaHub 并存，Android 不会把它当作旧版本的覆盖更新。
+If you upgrade from a build older than `2.3.1-agent.0`, note that the application ID has changed to `excp.rikkahub`. It installs side by side with upstream RikkaHub, and Android will not treat it as an update over the old version.
 
-迁移步骤：
+Migration steps:
 
-1. 在旧应用中进入 Settings → Backup 创建备份。
-2. 安装本 Fork。
-3. 在新应用中恢复备份。
-4. 确认数据无误后再卸载旧版本。
+1. In the old app, go to Settings → Backup and create a backup.
+2. Install this fork.
+3. In the new app, restore the backup.
+4. After confirming your data is correct, uninstall the old version.
 
 ---
 
-## 运行要求
+## Requirements
 
-| 项目 | 要求 |
+| Item | Requirement |
 | --- | --- |
-| Android | 8.0+（API 26），目标 API 37 |
-| 架构 | arm64 或 x86_64 |
-| 存储空间 | 约 80 MB 起，不含模型与缓存 |
-| 模型服务 | OpenAI、Google、Anthropic、OpenRouter、Codex、Ollama 或 OpenAI-compatible |
-| 可选组件 | Agent Keyboard、Termux、Telegram、MCP Server、本地模型 |
+| Android | 8.0+ (API 26), target API 37 |
+| Architecture | arm64 or x86_64 |
+| Storage | About 80 MB minimum, excluding models and cache |
+| Model service | OpenAI, Google, Anthropic, OpenRouter, Codex, Ollama, or any OpenAI-compatible service |
+| Optional components | Agent Keyboard, Termux, Telegram, MCP servers, local models |
 
 ---
 
-## 从源码构建
+## Building from source
 
-构建需要 JDK、Android SDK，以及 PATH 中可用的 [Bun](https://bun.sh)。Gradle 会先在 `web-ui/` 中运行 Bun 构建，再打包 APK。
+Building requires a JDK, the Android SDK, and [Bun](https://bun.sh) available on your PATH. Gradle first runs the Bun build in `web-ui/`, then packages the APK.
 
 ```bash
 git clone https://github.com/AAAelina/rikkahub-agent.git
@@ -307,26 +307,26 @@ cd rikkahub-agent
 ./gradlew :app:assembleDebug
 ```
 
-默认分支为 `master`。Material Color Utilities 已随 `material3` 模块一同提供，不需要额外初始化子模块。
+The default branch is `master`. Material Color Utilities ships with the `material3` module, so no extra submodule initialization is needed.
 
 ---
 
-## 致谢
+## Acknowledgements
 
-| 项目 | 作用 |
+| Project | Role |
 | --- | --- |
-| [RikkaHub](https://github.com/rikkahub/rikkahub) | 上游 Android AI 客户端 |
-| [ExTV/RikkaHub Agent](https://github.com/ExTV/rikkahub-agent) | Agent 能力与主要 Fork 基础 |
-| [Agent Keyboard](https://github.com/ExTV/agent-keyboard) | 基于 FlorisBoard 的安全输入法配套 |
-| [Termux](https://github.com/termux/termux-app) | Android Linux 与命令执行环境 |
-| [whisper.cpp](https://github.com/ggerganov/whisper.cpp) | 本地语音转写 |
-| [JSch](https://github.com/mwiede/jsch) | SSH/SFTP 客户端 |
-| [cron-utils](https://github.com/jmrozanec/cron-utils) | Cron 表达式解析 |
+| [RikkaHub](https://github.com/rikkahub/rikkahub) | Upstream Android AI client |
+| [ExTV/RikkaHub Agent](https://github.com/ExTV/rikkahub-agent) | Agent capabilities and the main base of this fork |
+| [Agent Keyboard](https://github.com/ExTV/agent-keyboard) | Secure input method companion, based on FlorisBoard |
+| [Termux](https://github.com/termux/termux-app) | Android Linux and command execution environment |
+| [whisper.cpp](https://github.com/ggerganov/whisper.cpp) | Local speech transcription |
+| [JSch](https://github.com/mwiede/jsch) | SSH/SFTP client |
+| [cron-utils](https://github.com/jmrozanec/cron-utils) | Cron expression parsing |
 
-本 Fork 与 RikkaHub 官方维护者无隶属关系。底层客户端、Provider 抽象和原始界面设计的权利与贡献归上游项目及其贡献者所有。
+This fork is not affiliated with the official RikkaHub maintainers. Rights and contributions to the underlying client, the provider abstraction, and the original UI design belong to the upstream project and its contributors.
 
 ---
 
-## 许可证
+## License
 
-许可证继承自 [RikkaHub](https://github.com/rikkahub/rikkahub)，详情见 [LICENSE](LICENSE)。
+The license is inherited from [RikkaHub](https://github.com/rikkahub/rikkahub). See [LICENSE](LICENSE) for details.
