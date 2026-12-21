@@ -12,21 +12,19 @@ val pnpmExecutable = if (System.getProperty("os.name").startsWith("Windows", ign
     "pnpm"
 }
 
-// Install web-ui dependencies. Up-to-date when bun.lock + package.json haven't
-// changed since the last successful install, so it's a no-op on every build
-// after the first. Without this step, the buildWebUi task fails on a clean
-// checkout with `react-router: command not found` until someone manually runs
-// `bun install` in web-ui/.
+// Install web-ui dependencies with pnpm (the same package manager used by
+// buildWebUi and the CI workflows). Re-runs only when pnpm-lock.yaml or
+// package.json change.
 val installWebUiDeps = tasks.register<Exec>("installWebUiDeps") {
     group = "build"
-    description = "Install web-ui dependencies via bun if the lockfile changed."
+    description = "Install web-ui dependencies via pnpm if the lockfile changed."
 
     workingDir = webUiDir.asFile
-    commandLine("bun", "install", "--frozen-lockfile")
+    commandLine(pnpmExecutable, "install", "--frozen-lockfile")
 
     inputs.files(
         webUiDir.file("package.json"),
-        webUiDir.file("bun.lock")
+        webUiDir.file("pnpm-lock.yaml")
     )
     outputs.dir(webUiDir.dir("node_modules"))
 }
