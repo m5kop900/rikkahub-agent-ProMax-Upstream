@@ -65,6 +65,17 @@ bouncycastle = "1.87"
 apache-sshd = "2.20.1"
 spotless = "8.10.3"
 
+barcodeScanning = "17.3.0"
+cameraCore = "1.6.1"
+dom4j = "2.2.0"
+jlatexmath = "1.4"
+nav2 = "2.9.8"
+markdown = "d79a97cc8e"
+lucide-icons = "1.1.0"
+quickie-bundled = "1.11.0"
+sonner = "0.3.9"
+sqlite-vector = "0.9.92"
+
 [libraries]
 android-gradle-plugin = { module = "com.android.tools.build:gradle", version.ref = "agp" }
 kotlin-compose-gradle-plugin = { module = "org.jetbrains.kotlin:compose-compiler-gradle-plugin", version.ref = "kotlin" }
