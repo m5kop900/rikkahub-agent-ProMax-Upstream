@@ -8,6 +8,7 @@ import me.rerere.ai.core.Tool
 import me.rerere.ai.core.TokenUsage
 import me.rerere.ai.ui.ImageGenSize
 import me.rerere.ai.ui.ImageGenerationItem
+import me.rerere.ai.ui.ImageAspectRatio
 import me.rerere.ai.ui.StreamChunk
 import me.rerere.ai.ui.UIMessage
 import kotlin.uuid.Uuid
@@ -22,6 +23,15 @@ interface Provider<T : ProviderSetting> {
 
     /** 查询额度，见 [ProviderQuota]。不支持或没有开启时返回 null */
     suspend fun getQuota(providerSetting: T): ProviderQuota? = null
+
+    suspend fun resolveTrustedContextWindowTokens(
+        providerSetting: T,
+        model: Model,
+    ): Int? = model.trustedContextWindowTokens?.takeIf { it > 0 }
+
+    suspend fun getBalance(providerSetting: T): String {
+        return "TODO"
+    }
 
     suspend fun generateText(
         providerSetting: T,
@@ -530,6 +540,7 @@ data class ImageEditParams(
     val partialImages: Int = 2,
     val customHeaders: List<CustomHeader> = emptyList(),
     val customBody: List<CustomBody> = emptyList(),
+    val aspectRatio: ImageAspectRatio = ImageAspectRatio.SQUARE,
 )
 
 @Serializable

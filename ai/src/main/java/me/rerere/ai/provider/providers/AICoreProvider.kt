@@ -35,8 +35,11 @@ import me.rerere.ai.provider.Model
 import me.rerere.ai.provider.Provider
 import me.rerere.ai.provider.ProviderSetting
 import me.rerere.ai.provider.TextGenerationParams
+import me.rerere.ai.provider.TextGenerationResult
 import me.rerere.ai.ui.ImageGenerationItem
 import me.rerere.ai.ui.MessageChunk
+import me.rerere.ai.ui.StreamChunk
+import me.rerere.ai.ui.StreamChunkHandler
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessageChoice
 import me.rerere.ai.ui.UIMessagePart
@@ -76,7 +79,7 @@ class AICoreProvider(private val context: Context) : Provider<ProviderSetting.AI
         providerSetting: ProviderSetting.AICore,
         messages: List<UIMessage>,
         params: TextGenerationParams,
-    ): Flow<MessageChunk> = flow {
+    ): Flow<StreamChunk> = flow {
         // Google policy: AICore inference only runs while the calling app is in the
         // foreground (otherwise throws ErrorCode 30). When a turn fires from the Telegram
         // bot, a cron job, or any path where RikkaHub is backgrounded, briefly bring our
@@ -126,7 +129,47 @@ class AICoreProvider(private val context: Context) : Provider<ProviderSetting.AI
             }
 
             val streamId = "aicore-${System.currentTimeMillis()}"
+            val textId = "$streamId-text"
+            var textStarted = false
+            var finishReason: String? = null
             val parser = ToolTagParser(params.tools)
+            suspend fun emitParts(parts: List<UIMessagePart>, rawFinish: String?) {
+                for (part in parts) {
+                    when (part) {
+                        is UIMessagePart.Text -> {
+                            if (part.text.isNotEmpty()) {
+                                if (!textStarted) {
+                                    emit(StreamChunk.TextStart(id = textId))
+                                    textStarted = true
+                                }
+                                emit(StreamChunk.TextDelta(id = textId, text = part.text))
+                            }
+                        }
+
+                        is UIMessagePart.Tool -> {
+                            emit(
+                                StreamChunk.ToolCallStart(
+                                    id = part.toolCallId,
+                                    toolName = part.toolName,
+                                )
+                            )
+                            if (part.input.isNotEmpty()) {
+                                emit(
+                                    StreamChunk.ToolCallDelta(
+                                        id = part.toolCallId,
+                                        inputDelta = part.input,
+                                    )
+                                )
+                            }
+                            emit(StreamChunk.ToolCallEnd(id = part.toolCallId))
+                        }
+
+                        else -> {}
+                    }
+                }
+                val reason = parser.consumePendingFinishReason() ?: rawFinish
+                if (reason != null) finishReason = reason
+            }
             try {
                 generativeModel.generateContentStream(request).collect { response ->
                     val candidate = response.candidates.firstOrNull()
@@ -134,56 +177,31 @@ class AICoreProvider(private val context: Context) : Provider<ProviderSetting.AI
                     val rawFinish = candidate?.finishReason?.toString()
                     val parts = parser.feed(rawDelta)
                     if (parts.isNotEmpty()) {
-                        emit(
-                            MessageChunk(
-                                id = streamId,
-                                model = params.model.modelId,
-                                choices = listOf(
-                                    UIMessageChoice(
-                                        index = 0,
-                                        delta = UIMessage(
-                                            role = MessageRole.ASSISTANT,
-                                            parts = parts,
-                                        ),
-                                        message = null,
-                                        // If a tool tag was closed in this delta, signal
-                                        // tool_calls so the GenerationHandler dispatches the
-                                        // tool and resumes the conversation. Otherwise pass
-                                        // through whatever the model declared (usually null).
-                                        finishReason = parser.consumePendingFinishReason()
-                                            ?: rawFinish,
-                                    )
-                                ),
-                            )
-                        )
+                        emitParts(parts, rawFinish)
                     } else if (rawFinish != null) {
                         // No content in this chunk but stream closed. Flush any partial buffer
                         // as text so it isn't dropped.
                         val flushed = parser.flushPending()
-                        emit(
-                            MessageChunk(
-                                id = streamId,
-                                model = params.model.modelId,
-                                choices = listOf(
-                                    UIMessageChoice(
-                                        index = 0,
-                                        delta = UIMessage(
-                                            role = MessageRole.ASSISTANT,
-                                            parts = flushed,
-                                        ),
-                                        message = null,
-                                        finishReason = parser.consumePendingFinishReason()
-                                            ?: rawFinish,
-                                    )
-                                ),
-                            )
-                        )
+                        if (flushed.isNotEmpty()) {
+                            emitParts(flushed, rawFinish)
+                        } else {
+                            val reason = parser.consumePendingFinishReason() ?: rawFinish
+                            if (reason != null) finishReason = reason
+                        }
                     }
                 }
             } catch (t: Throwable) {
                 Log.w(TAG, "generateContentStream threw", t)
                 error(translateAICoreError(t))
             }
+            if (textStarted) emit(StreamChunk.TextEnd(id = textId))
+            emit(
+                StreamChunk.Finish(
+                    finishReason = finishReason ?: "stop",
+                    responseId = streamId,
+                    model = params.model.modelId,
+                )
+            )
         } finally {
             try { generativeModel.close() } catch (t: Throwable) {
                 Log.w(TAG, "close failed", t)
@@ -197,31 +215,23 @@ class AICoreProvider(private val context: Context) : Provider<ProviderSetting.AI
         providerSetting: ProviderSetting.AICore,
         messages: List<UIMessage>,
         params: TextGenerationParams,
-    ): MessageChunk {
-        val collected = StringBuilder()
+    ): TextGenerationResult {
+        val handler = StreamChunkHandler(params.model)
+        var updatedMessages = listOf(
+            UIMessage(role = MessageRole.ASSISTANT, parts = emptyList())
+        )
         var finishReason: String? = null
         streamText(providerSetting, messages, params).collect { chunk ->
-            chunk.choices.firstOrNull()?.let { c ->
-                c.delta?.parts?.forEach { p ->
-                    if (p is UIMessagePart.Text) collected.append(p.text)
-                }
-                if (c.finishReason != null) finishReason = c.finishReason
-            }
+            if (chunk is StreamChunk.Finish) finishReason = chunk.finishReason
+            updatedMessages = handler.handle(updatedMessages, chunk)
         }
-        return MessageChunk(
+        return TextGenerationResult(
             id = "aicore-${System.currentTimeMillis()}",
             model = params.model.modelId,
-            choices = listOf(
-                UIMessageChoice(
-                    index = 0,
-                    delta = null,
-                    message = UIMessage(
-                        role = MessageRole.ASSISTANT,
-                        parts = listOf(UIMessagePart.Text(collected.toString())),
-                    ),
-                    finishReason = finishReason ?: "stop",
-                )
-            ),
+            message = updatedMessages.lastOrNull()
+                ?: UIMessage(role = MessageRole.ASSISTANT, parts = emptyList()),
+            finishReason = finishReason ?: "stop",
+            usage = null,
         )
     }
 

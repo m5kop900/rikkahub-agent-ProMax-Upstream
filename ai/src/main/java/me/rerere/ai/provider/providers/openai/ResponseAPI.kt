@@ -1,5 +1,12 @@
 package me.rerere.ai.provider.providers.openai
 
+import okhttp3.sse.EventSources
+import me.rerere.ai.util.toHeaders
+import me.rerere.ai.provider.deliverProviderChunk
+import me.rerere.ai.provider.bufferProviderStream
+import me.rerere.ai.provider.ProviderLogPrivacy
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.currentCoroutineContext
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -84,6 +91,20 @@ import java.util.concurrent.TimeUnit
 import me.rerere.ai.ui.UIMessageChoice
 
 private const val TAG = "ResponseAPI"
+
+private val RESPONSE_SAFETY_REASONS = setOf(
+    "content_filter",
+    "safety",
+    "refusal",
+)
+
+private fun OkHttpClient.forPreparedResponseBackgroundAttempt(): OkHttpClient =
+    newBuilder()
+        .retryOnConnectionFailure(false)
+        .followRedirects(false)
+        .followSslRedirects(false)
+        .connectionPool(ConnectionPool(0, 1, TimeUnit.NANOSECONDS))
+        .build()
 
 /**
  * Responses API 请求的目标：发往哪里、怎么鉴权，以及该网关对请求体的特殊要求（[capabilities]）。
@@ -1017,36 +1038,108 @@ class ResponseAPI(
         params: TextGenerationParams,
         attestation: RemoteBackgroundDispatchAttestation?,
         onDispatchStarted: BackgroundProviderDispatchCallback,
-    ): Flow<MessageChunk> = callbackFlow {
+    ): Flow<MessageChunk> = callbackFlow<MessageChunk> {
         val attemptClient = if (attestation == null) client else
             client.forPreparedResponseBackgroundAttempt()
         val requestBody = buildRequestBody(
-            capabilities = endpoint.capabilities,
+            capabilities = resolveResponseProviderCapabilities(providerSetting.baseUrl.toHttpUrl().host),
             messages = messages,
             params = params,
-            stream = false,
+            stream = true,
         )
         val request = Request.Builder()
-            .url(endpoint.url)
-            .apply { endpoint.configureRequest(this) }
+            .url(
+                attestation?.let { it.apiFamily.canonicalOrigin + it.apiFamily.canonicalPath }
+                    ?: "${providerSetting.baseUrl}/responses",
+            )
+            .headers(params.customHeaders.toHeaders())
             .post(json.encodeToString(requestBody).toRequestBody("application/json".toMediaType()))
+            .addHeader(
+                "Authorization",
+                "Bearer ${keyRoulette.next(providerSetting.apiKey, providerSetting.id.toString())}"
+            )
             .addHeader("Content-Type", "application/json")
+            .configureReferHeaders(providerSetting.baseUrl)
+            .configureSessionHeaders(providerSetting.baseUrl, params.sessionId)
             .build()
 
-        logRequestBody(TAG, "generateText") { json.encodeToString(requestBody) }
+        Log.i(TAG, "streamText: model=${params.model.modelId}, messages=${messages.size}, tools=${params.tools.size}")
 
-        // await() waits for the response headers; reading the body can still block.
-        client.newCall(request).await().use { response ->
-            if (!response.isSuccessful) {
-                throw Exception("Failed to get response: ${response.code} ${response.body.string()}")
+        val listener = object : EventSourceListener() {
+            override fun onEvent(
+                eventSource: EventSource,
+                id: String?,
+                type: String?,
+                data: String
+            ) {
+                try {
+                    if (data == "[DONE]") {
+                        close()
+                        return
+                    }
+                    Log.d(TAG, "onEvent: id=${id.orEmpty()}, type=${type.orEmpty()}, chars=${data.length}")
+                    val event = json.parseToJsonElement(data).jsonObject
+                    val chunk = parseResponseDelta(event)
+                    val delivered = if (chunk != null) {
+                        deliverProviderChunk(TAG, chunk) { summary ->
+                            Log.w(TAG, summary)
+                        }
+                    } else {
+                        true
+                    }
+                    if (chunk?.terminal != null && delivered) {
+                        close()
+                    }
+                } catch (error: Exception) {
+                    val sanitized = ProviderLogPrivacy.parseException(data.length, type, error)
+                    Log.w(TAG, sanitized.message.orEmpty())
+                    close(sanitized)
+                }
             }
 
-            val bodyStr = response.body.string()
-            logResponseContent(TAG) { "generateText: $bodyStr" }
-            val bodyJson = json.parseToJsonElement(bodyStr).jsonObject
-            parseResponseOutput(bodyJson)
+            override fun onFailure(eventSource: EventSource, t: Throwable?, response: Response?) {
+                var exception = t
+
+                Log.w(TAG, ProviderLogPrivacy.transportFailure(response?.code, t))
+
+                val bodyRaw = response?.body?.stringSafe()
+                try {
+                    if (!bodyRaw.isNullOrBlank()) {
+                        val bodyElement = Json.parseToJsonElement(bodyRaw)
+                        exception = bodyElement.parseErrorDetail()
+                    }
+                } catch (e: Throwable) {
+                    val sanitized = ProviderLogPrivacy.errorBodyParseException(bodyRaw?.length ?: 0, e)
+                    Log.w(TAG, sanitized.message.orEmpty())
+                    exception = sanitized
+                } finally {
+                    close(exception)
+                }
+            }
+
+            override fun onClosed(eventSource: EventSource) {
+                close()
+            }
         }
-    }
+
+        if (attestation != null) {
+            check(requestBody["stream"]?.jsonPrimitive?.content == "true")
+            check(requestBody["store"]?.jsonPrimitive?.content != "true")
+            check(requestBody["tools"] == null)
+            check(requestBody["model"]?.jsonPrimitive?.content == params.model.modelId)
+            check(params.maxTokens == attestation.context.maxOutputTokens)
+            onDispatchStarted.onDispatchStarted(attestation)
+            currentCoroutineContext().ensureActive()
+        }
+
+        val eventSource = EventSources.createFactory(attemptClient)
+            .newEventSource(request, listener)
+
+        awaitClose {
+            eventSource.cancel()
+            if (attemptClient !== client) attemptClient.connectionPool.evictAll()
+        }
+    }.bufferProviderStream()
 }
 
 // function_call_output.output 可以是字符串，也可以是 input_text 等内容数组
@@ -1137,13 +1230,6 @@ internal fun resolveResponseProviderCapabilities(host: String): ResponseProvider
     }
 }
 
-private fun OkHttpClient.forPreparedResponseBackgroundAttempt(): OkHttpClient =
-    newBuilder()
-        .retryOnConnectionFailure(false)
-        .followRedirects(false)
-        .followSslRedirects(false)
-        .connectionPool(ConnectionPool(0, 1, TimeUnit.NANOSECONDS))
-        .build()
 
 private val DISABLED_REASONING_CONFIGURATION_KEYS = setOf(
     "reasoning_effort",

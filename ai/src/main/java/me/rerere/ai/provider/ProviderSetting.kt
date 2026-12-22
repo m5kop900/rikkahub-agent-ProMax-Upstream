@@ -114,6 +114,12 @@ sealed class ProviderSetting {
         var useResponseApi: Boolean = false,
         var includeHistoryReasoning: Boolean = true,
         var responsesPath: String = "/responses",
+        // OpenRouter only: emit per-block cache_control breakpoints. Anthropic/Gemini/Qwen
+        // need them explicitly; auto-caching providers have the field stripped upstream, so
+        // it is applied to every model on the OpenRouter host. See ChatCompletionsAPI.
+        var promptCaching: Boolean = true,
+        // OpenRouter only: provider-routing preferences emitted as the `provider` object.
+        var routing: OpenRouterRouting = OpenRouterRouting(),
     ) : ApiKey() {
         override fun withQuotaQuery(query: QuotaQuery): ApiKey = copy(quotaQuery = query)
 

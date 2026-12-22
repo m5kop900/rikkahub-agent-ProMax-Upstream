@@ -26,6 +26,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
 import kotlinx.serialization.json.putJsonArray
 import me.rerere.ai.core.MessageRole
 import me.rerere.ai.core.ReasoningLevel
@@ -45,7 +46,7 @@ import me.rerere.ai.provider.ToolResultReplayItem
 import me.rerere.ai.provider.ToolResultReplayPlan
 import me.rerere.ai.provider.bufferProviderStream
 import me.rerere.ai.provider.deliverProviderChunk
-import me.rerere.ai.provider.providers.vertex.ServiceAccountTokenProvider
+import me.rerere.ai.provider.providers.google.vertex.ServiceAccountTokenProvider
 import me.rerere.ai.registry.ModelRegistry
 import me.rerere.ai.ui.GoogleThoughtMetadata
 import me.rerere.ai.ui.ImageAspectRatio
@@ -88,9 +89,9 @@ import me.rerere.ai.provider.providers.PartGroup
 import me.rerere.ai.ui.ServerToolMetadata
 import me.rerere.ai.ui.ServerToolProtocol
 import me.rerere.ai.ui.ServerToolStatus
-import me.rerere.ai.provider.providers.google.vertex.ServiceAccountTokenProvider
 import me.rerere.ai.ui.StreamChunk
 import me.rerere.ai.provider.TextGenerationResult
+import me.rerere.ai.provider.stream.SseEvent
 import me.rerere.ai.ui.UIMessageChoice
 import me.rerere.ai.provider.providers.groupPartsByToolBoundary
 import me.rerere.ai.provider.runQuotaQuery
@@ -246,38 +247,24 @@ class GoogleProvider(private val client: OkHttpClient, context: Context? = null)
             ?.jsonPrimitiveOrNull
             ?.contentOrNull
         if (promptBlockReason != null) {
-            return@withContext MessageChunk(
+            return@withContext TextGenerationResult(
                 id = Uuid.random().toString(),
                 model = params.model.modelId,
-                choices = emptyList(),
-                terminal = GenerationTerminal.fromProviderReason(promptBlockReason),
+                message = UIMessage(role = MessageRole.ASSISTANT, parts = emptyList()),
+                finishReason = promptBlockReason,
+                usage = null,
             )
         }
 
         val candidates = bodyJson["candidates"]?.jsonArray ?: JsonArray(emptyList())
-        val usage = bodyJson["usageMetadata"]?.jsonObject
-        val terminal = candidates.firstOrNull()
-            ?.jsonObject
-            ?.get("finishReason")
-            ?.jsonPrimitive
-            ?.contentOrNull
-            ?.let(GenerationTerminal::fromProviderReason)
-            ?: GenerationTerminal.fromProviderReason("missing_finish_reason")
-
-        val messageChunk = MessageChunk(
+        val candidate = candidates.firstOrNull()?.jsonObject
+            ?: error("No candidates in response")
+        return@withContext TextGenerationResult(
             id = Uuid.random().toString(),
             model = params.model.modelId,
-            choices = candidates.map { candidate ->
-                UIMessageChoice(
-                    message = parseMessage(candidate.jsonObject),
-                    index = 0,
-                    finishReason = candidate.jsonObject["finishReason"]
-                        ?.jsonPrimitive?.contentOrNull,
-                    delta = null
-                )
-            },
-            usage = parseUsageMeta(usage),
-            terminal = terminal,
+            message = parseMessage(candidate),
+            finishReason = candidate["finishReason"]?.jsonPrimitive?.contentOrNull,
+            usage = parseUsageMeta(bodyJson["usageMetadata"] as? JsonObject),
         )
     }
 
@@ -322,6 +309,17 @@ class GoogleProvider(private val client: OkHttpClient, context: Context? = null)
 
         Log.i(TAG, "streamText: model=${params.model.modelId}, messages=${messages.size}, tools=${params.tools.size}")
 
+        val responseId = Uuid.random().toString()
+        val decoder = GoogleStreamDecoder(responseId, params.model.modelId)
+
+        fun sendChunks(chunks: Iterable<StreamChunk>) {
+            chunks.forEach { chunk ->
+                trySend(chunk).onFailure { e ->
+                    Log.w(TAG, "onEvent: chunk dropped (${e?.message})")
+                }
+            }
+        }
+
         val listener = object : EventSourceListener() {
             override fun onEvent(
                 eventSource: EventSource,
@@ -330,69 +328,11 @@ class GoogleProvider(private val client: OkHttpClient, context: Context? = null)
                 data: String
             ) {
                 Log.d(TAG, "onEvent: chars=${data.length}, type=${type.orEmpty()}")
-
                 try {
-                    val jsonData = json.parseToJsonElement(data).jsonObject
-                    val reason =
-                        jsonData["promptFeedback"]?.jsonObject?.get("blockReason")?.jsonPrimitiveOrNull?.contentOrNull
-                    if (reason != null) {
-                        deliverProviderChunk(
-                            provider = TAG,
-                            value = MessageChunk(
-                                id = Uuid.random().toString(),
-                                model = params.model.modelId,
-                                choices = emptyList(),
-                                terminal = GenerationTerminal.fromProviderReason(reason),
-                            ),
-                            logFailure = { summary -> Log.w(TAG, summary) },
-                        ).also { delivered ->
-                            if (delivered) close()
-                        }
-                        return
-                    }
-                    val candidates = jsonData["candidates"]?.jsonArray ?: return
-                    if (candidates.isEmpty()) return
-                    val usage = parseUsageMeta(jsonData["usageMetadata"] as? JsonObject)
-                    val messageChunk = MessageChunk(
-                        id = Uuid.random().toString(),
-                        model = params.model.modelId,
-                        choices = candidates.mapIndexed { index, candidate ->
-                            val candidateObj = candidate.jsonObject
-                            val content = candidateObj["content"]?.jsonObject
-                            val groundingMetadata = candidateObj["groundingMetadata"]?.jsonObject
-                            val finishReason =
-                                candidateObj["finishReason"]?.jsonPrimitive?.contentOrNull
-
-                            val message = content?.let {
-                                parseMessage(buildJsonObject {
-                                    put("role", JsonPrimitive("model"))
-                                    put("content", it)
-                                    groundingMetadata?.let { groundingMetadata ->
-                                        put("groundingMetadata", groundingMetadata)
-                                    }
-                                })
-                            }
-
-                            UIMessageChoice(
-                                index = index,
-                                delta = message,
-                                message = null,
-                                finishReason = finishReason
-                            )
-                        },
-                        usage = usage,
-                        terminal = candidates.firstOrNull()
-                            ?.jsonObject
-                            ?.get("finishReason")
-                            ?.jsonPrimitive
-                            ?.contentOrNull
-                            ?.let(GenerationTerminal::fromProviderReason),
-                    )
-
-                    deliverProviderChunk(TAG, messageChunk) { summary ->
-                        Log.w(TAG, summary)
-                    }
-                } catch (e: Exception) {
+                    val result = decoder.accept(SseEvent(id = id, event = type, data = data))
+                    sendChunks(result.chunks)
+                    if (result.completed) close()
+                } catch (e: Throwable) {
                     val sanitized = ProviderLogPrivacy.parseException(data.length, type, e)
                     Log.w(TAG, sanitized.message.orEmpty())
                     close(sanitized)
@@ -435,6 +375,7 @@ class GoogleProvider(private val client: OkHttpClient, context: Context? = null)
             }
 
             override fun onClosed(eventSource: EventSource) {
+                sendChunks(decoder.onClosed())
                 close()
             }
         }
@@ -1081,6 +1022,7 @@ class GoogleProvider(private val client: OkHttpClient, context: Context? = null)
                             ImageAspectRatio.SQUARE -> "1:1"
                             ImageAspectRatio.LANDSCAPE -> "16:9"
                             ImageAspectRatio.PORTRAIT -> "9:16"
+                            else -> "1:1"
                         }
                     )
                 }

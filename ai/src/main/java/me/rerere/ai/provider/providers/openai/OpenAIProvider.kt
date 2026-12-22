@@ -6,8 +6,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.add
+import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
@@ -340,6 +342,7 @@ class OpenAIProvider(
                             ImageAspectRatio.SQUARE -> "1024x1024"
                             ImageAspectRatio.LANDSCAPE -> "1536x1024"
                             ImageAspectRatio.PORTRAIT -> "1024x1536"
+                            else -> "1024x1024"
                         }
                     )
                 }
@@ -393,6 +396,7 @@ class OpenAIProvider(
                         ImageAspectRatio.SQUARE -> "1:1"
                         ImageAspectRatio.LANDSCAPE -> "16:9"
                         ImageAspectRatio.PORTRAIT -> "9:16"
+                        else -> "1:1"
                     }
                 )
             })
@@ -455,6 +459,7 @@ class OpenAIProvider(
                     ImageAspectRatio.SQUARE -> "1024x1024"
                     ImageAspectRatio.LANDSCAPE -> "1536x1024"
                     ImageAspectRatio.PORTRAIT -> "1024x1536"
+                    else -> "1024x1024"
                 }
             )
         }

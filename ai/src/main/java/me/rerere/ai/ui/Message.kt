@@ -53,7 +53,18 @@ data class UIMessage(
     val modelSnapshot: ModelSnapshot? = null,
     val usage: TokenUsage? = null,
     val translation: String? = null,
-    val state: UIMessageState = UIMessageState.COMPLETED
+    val state: UIMessageState = UIMessageState.COMPLETED,
+    // 模型实际生成耗时（各步从首个 chunk 到响应结束的累计），不含首 token 延迟、工具执行和审批等待
+    val generationTimeMs: Long? = null,
+    // 最后一次请求自己的 usage；usage 是多步累计值，看上下文占用和缓存命中要用这个
+    val lastUsage: TokenUsage? = null,
+    // 这条消息累计请求了多少次模型（多轮工具调用共用同一条消息）
+    val stepCount: Int? = null,
+    // 压缩检查点：此消息是它之前全部历史的摘要，组装请求时从最后一个检查点开始取
+    val isContextCheckpoint: Boolean = false,
+    // 请求期间生成的内部消息；该标记仅在内存中使用
+    @Transient
+    val isSynthetic: Boolean = false,
 ) {
     private fun appendChunk(chunk: MessageChunk): UIMessage {
         val choice = chunk.choices.getOrNull(0)
@@ -412,18 +423,6 @@ private fun List<UIMessage>.alignContextStart(startIndex: Int): Int {
     }
 
     return adjustedStartIndex
-}
-
-
-fun ToolApprovalState.canResumeToolExecution(): Boolean {
-    return when (this) {
-        ToolApprovalState.Approved -> true
-        is ToolApprovalState.Denied -> true
-        is ToolApprovalState.Answered -> true
-        ToolApprovalState.Auto,
-        ToolApprovalState.Pending,
-            -> false
-    }
 }
 
 

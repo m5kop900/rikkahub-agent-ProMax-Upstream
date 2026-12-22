@@ -118,6 +118,8 @@ sealed class UIMessagePart {
         val finishedAt: Instant? = Clock.System.now(),
         override var metadata: JsonObject? = null,
         val reasoningType: ReasoningType = ReasoningType.REASONING_TEXT,
+        val source: ReasoningSource = ReasoningSource.PROVIDER_NATIVE,
+        val malformed: Boolean = false,
     ) : UIMessagePart()
 
     @Deprecated("Deprecated")
@@ -191,6 +193,7 @@ sealed class UIMessagePart {
         // 本地执行的起止时间，只统计真正运行工具的耗时；拒绝、问答和旧消息都为空
         val startedAt: Instant? = null,
         val finishedAt: Instant? = null,
+        val executionStartedAt: Long? = null,
     ) : UIMessagePart() {
         /** Whether the tool has been executed (has output) */
         val isExecuted: Boolean get() = output.isNotEmpty()
@@ -200,6 +203,16 @@ sealed class UIMessagePart {
 
         /** Whether generation can resume and handle this tool immediately */
         val canResumeExecution: Boolean get() = !isExecuted && approvalState.canResumeToolExecution()
+
+        /**
+         * True iff a previous execution attempt was interrupted: approvalState is Approved,
+         * output is empty, and executionStartedAt is set. The resume path uses this to
+         * synthesise a "we don't know whether the side effect happened" Denied envelope
+         * instead of re-running.
+         */
+        val isInterruptedAttempt: Boolean
+            get() = approvalState is ToolApprovalState.Approved &&
+                output.isEmpty() && executionStartedAt != null
 
         /** Parse input string as JsonElement */
         fun inputAsJson(): JsonElement = runCatching {
@@ -216,6 +229,7 @@ sealed class UIMessagePart {
                 metadata = if (other.metadata != null) other.metadata else metadata,
                 startedAt = startedAt,
                 finishedAt = finishedAt,
+                executionStartedAt = executionStartedAt ?: other.executionStartedAt,
             )
         }
     }

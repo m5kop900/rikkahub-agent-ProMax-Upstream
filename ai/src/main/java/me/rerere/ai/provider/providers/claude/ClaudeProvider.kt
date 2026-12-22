@@ -56,13 +56,11 @@ import me.rerere.ai.ui.GenerationTerminal
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessageChoice
 import me.rerere.ai.ui.ClaudeReasoningMetadata
-import me.rerere.ai.ui.ImageGenerationItem
 import me.rerere.ai.ui.ServerToolMetadata
 import me.rerere.ai.ui.ServerToolProtocol
 import me.rerere.ai.ui.ServerToolStatus
 import me.rerere.ai.ui.StreamChunk
 import me.rerere.ai.ui.StreamChunkHandler
-import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.ai.ui.handleTextGenerationResult
 import me.rerere.ai.ui.metadataAs
@@ -93,6 +91,7 @@ import me.rerere.ai.provider.providers.PartGroup
 import me.rerere.ai.provider.TextGenerationResult
 import me.rerere.ai.provider.providers.groupPartsByToolBoundary
 import me.rerere.ai.provider.runQuotaQuery
+import me.rerere.ai.provider.stream.SseEvent
 
 private const val TAG = "ClaudeProvider"
 private const val ANTHROPIC_VERSION = "2023-06-01"
@@ -361,39 +360,29 @@ class ClaudeProvider(private val client: OkHttpClient, context: Context? = null)
             .configureSessionHeaders(providerSetting.baseUrl, params.sessionId)
             .build()
 
-        Log.i(TAG, "generateText: model=${params.model.modelId}, messages=${messages.size}, tools=${params.tools.size}")
+        logRequestBody(TAG, "generateText") { json.encodeToString(requestBody) }
 
         val response = client.newCall(request).await()
         if (!response.isSuccessful) {
-            val responseCode = response.code
-            response.body.close()
-            throw Exception("Failed to get response: $responseCode")
+            throw Exception("Failed to get response: ${response.code} ${response.body?.string()}")
         }
 
-        val bodyStr = response.body.string()
+        val bodyStr = response.body?.string() ?: ""
         val bodyJson = json.parseToJsonElement(bodyStr).jsonObject
 
         // 从 JsonObject 中提取必要的信息
         val id = bodyJson["id"]?.jsonPrimitive?.contentOrNull ?: ""
         val model = bodyJson["model"]?.jsonPrimitive?.contentOrNull ?: ""
         val content = bodyJson["content"]?.jsonArray ?: JsonArray(emptyList())
-        val stopReason = bodyJson["stop_reason"]?.jsonPrimitive?.contentOrNull
-            ?: "missing_stop_reason"
+        val stopReason = bodyJson["stop_reason"]?.jsonPrimitive?.contentOrNull ?: "unknown"
         val usage = parseTokenUsage(bodyJson)
 
         return TextGenerationResult(
             id = id,
             model = model,
-            choices = listOf(
-                UIMessageChoice(
-                    index = 0,
-                    delta = null,
-                    message = parseMessage(content),
-                    finishReason = stopReason
-                )
-            ),
-            usage = usage,
-            terminal = GenerationTerminal.fromProviderReason(stopReason),
+            message = parseMessage(content),
+            finishReason = stopReason,
+            usage = usage
         )
     }
 
@@ -422,9 +411,23 @@ class ClaudeProvider(private val client: OkHttpClient, context: Context? = null)
             .configureSessionHeaders(providerSetting.baseUrl, params.sessionId)
             .build()
 
-        Log.i(TAG, "streamText: model=${params.model.modelId}, messages=${messages.size}, tools=${params.tools.size}")
+        logRequestBody(TAG, "streamText") { json.encodeToString(requestBody) }
 
-        var pendingStopReason: String? = null
+        // 整个请求体那一行会被 logcat 截断，再逐条打印一遍消息
+        requestBody["messages"]!!.jsonArray.forEach { message ->
+            logRequestBody(TAG, "streamText") { message.toString() }
+        }
+
+        val decoder = ClaudeStreamDecoder()
+
+        fun sendChunks(chunks: Iterable<StreamChunk>) {
+            chunks.forEach { chunk ->
+                trySend(chunk).onFailure { e ->
+                    Log.w(TAG, "onEvent: chunk dropped (${e?.message})")
+                }
+            }
+        }
+
         val listener = object : EventSourceListener() {
             override fun onEvent(
                 eventSource: EventSource,
@@ -432,71 +435,13 @@ class ClaudeProvider(private val client: OkHttpClient, context: Context? = null)
                 type: String?,
                 data: String
             ) {
+                logResponseContent(TAG) { "onEvent: type=$type, data=$data" }
                 try {
-                Log.d(TAG, "onEvent: type=$type, chars=${data.length}")
-                if (data == "[DONE]") {
-                    return
-                }
-
-                val dataJson = json.parseToJsonElement(data).jsonObject
-                dataJson["delta"]?.jsonObject?.get("stop_reason")
-                    ?.jsonPrimitive?.contentOrNull?.let { pendingStopReason = it }
-                val deltaMessage = parseMessage(buildJsonArray {
-                    val contentBlockObj = dataJson["content_block"]?.jsonObject
-                    val deltaObj = dataJson["delta"]?.jsonObject
-                    if (contentBlockObj != null) {
-                        add(contentBlockObj)
-                    }
-                    if (deltaObj != null) {
-                        add(deltaObj)
-                    }
-                })
-                val tokenUsage = parseTokenUsage(dataJson)
-                val messageChunk = MessageChunk(
-                    id = id ?: "",
-                    model = "",
-                    choices = listOf(
-                        UIMessageChoice(
-                            index = 0,
-                            delta = deltaMessage,
-                            message = null,
-                            finishReason = if (type == "message_stop") {
-                                pendingStopReason ?: "missing_stop_reason"
-                            } else {
-                                null
-                            },
-                        )
-                    ),
-                    usage = tokenUsage,
-                    terminal = if (type == "message_stop") {
-                        GenerationTerminal.fromProviderReason(
-                            pendingStopReason ?: "missing_stop_reason",
-                        )
-                    } else {
-                        null
-                    },
-                )
-
-                val delivered = deliverProviderChunk(TAG, messageChunk) { summary ->
-                    Log.w(TAG, summary)
-                }
-                when (type) {
-                    "message_stop" -> {
-                        Log.d(TAG, "Stream ended")
-                        if (delivered) close()
-                    }
-
-                    "error" -> {
-                        val eventData = json.parseToJsonElement(data).jsonObject
-                        val error = eventData["error"]?.parseErrorDetail()
-                        close(error)
-                    }
-                }
-
-                } catch (error: Exception) {
-                    val sanitized = ProviderLogPrivacy.parseException(data.length, type, error)
-                    Log.w(TAG, sanitized.message.orEmpty())
-                    close(sanitized)
+                    val result = decoder.accept(SseEvent(id = id, event = type, data = data))
+                    sendChunks(result.chunks)
+                    if (result.completed) close()
+                } catch (e: Throwable) {
+                    close(e)
                 }
             }
 
@@ -532,6 +477,7 @@ class ClaudeProvider(private val client: OkHttpClient, context: Context? = null)
             Log.d(TAG, "Closing eventSource")
             eventSource.cancel()
         }
+        // trySend 在缓冲满时会静默丢弃 delta，导致回复中间缺字 (#1295)，因此缓冲必须无界
     }.bufferProviderStream()
 
     private fun buildMessageRequest(

@@ -364,6 +364,10 @@ private fun UIMessagePart.estimatedTokenCount(): Int = when (this) {
     is UIMessagePart.ToolCall -> toolName.conservativeTokenEstimate() + arguments.payloadTokenEstimate()
     is UIMessagePart.ToolResult -> toolName.conservativeTokenEstimate() +
         content.toString().payloadTokenEstimate() + arguments.toString().payloadTokenEstimate()
+    is UIMessagePart.ServerTool -> toolName.conservativeTokenEstimate() +
+        (input?.toString().orEmpty()).payloadTokenEstimate() +
+        (output?.toString().orEmpty()).payloadTokenEstimate()
+    is UIMessagePart.Notice -> title.conservativeTokenEstimate() + text.conservativeTokenEstimate()
     UIMessagePart.Search -> 1
 }
 
