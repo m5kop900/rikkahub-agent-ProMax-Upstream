@@ -116,6 +116,14 @@ object ExaSearchService : SearchService<SearchServiceOptions.ExaOptions> {
         }
     }
 
+    private fun domainArraySchema(description: String) = buildJsonObject {
+        put("type", "array")
+        put("description", description)
+        put("items", buildJsonObject {
+            put("type", "string")
+        })
+    }
+
     private fun client() = ExaClient(OkHttpExaTransport { SearchService.httpClient })
 
     private suspend fun <T> captureFailure(block: suspend () -> T): Result<T> = try {

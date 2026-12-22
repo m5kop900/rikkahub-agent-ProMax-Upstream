@@ -21,8 +21,11 @@ import me.rerere.ai.provider.Provider
 import me.rerere.ai.provider.FencedTextGenerationProvider
 import me.rerere.ai.provider.ProviderSetting
 import me.rerere.ai.provider.TextGenerationParams
+import me.rerere.ai.provider.TextGenerationResult
 import me.rerere.ai.ui.ImageGenerationItem
 import me.rerere.ai.ui.MessageChunk
+import me.rerere.ai.ui.StreamChunk
+import me.rerere.ai.ui.StreamChunkHandler
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessageChoice
 import me.rerere.ai.ui.UIMessagePart
@@ -337,31 +340,22 @@ class LiteRtProvider(
         providerSetting: ProviderSetting.LiteRtLocal,
         messages: List<UIMessage>,
         params: TextGenerationParams,
-    ): MessageChunk {
-        val collected = StringBuilder()
+    ): TextGenerationResult {
+        val handler = StreamChunkHandler(params.model)
+        var updatedMessages = listOf(
+            UIMessage(role = MessageRole.ASSISTANT, parts = emptyList())
+        )
         var finishReason: String? = null
         streamText(providerSetting, messages, params).collect { chunk ->
-            chunk.choices.firstOrNull()?.let { c ->
-                c.delta?.parts?.forEach { p ->
-                    if (p is UIMessagePart.Text) collected.append(p.text)
-                }
-                if (c.finishReason != null) finishReason = c.finishReason
-            }
+            if (chunk is StreamChunk.Finish) finishReason = chunk.finishReason
+            updatedMessages = handler.handle(updatedMessages, chunk)
         }
-        return MessageChunk(
+        return TextGenerationResult(
             id = "litert-${System.currentTimeMillis()}",
             model = params.model.modelId,
-            choices = listOf(
-                UIMessageChoice(
-                    index = 0,
-                    delta = null,
-                    message = UIMessage(
-                        role = MessageRole.ASSISTANT,
-                        parts = listOf(UIMessagePart.Text(collected.toString())),
-                    ),
-                    finishReason = finishReason ?: "stop",
-                )
-            ),
+            message = updatedMessages.last(),
+            finishReason = finishReason ?: "stop",
+            usage = null,
         )
     }
 
@@ -369,13 +363,40 @@ class LiteRtProvider(
         providerSetting: ProviderSetting.LiteRtLocal,
         messages: List<UIMessage>,
         params: TextGenerationParams,
-    ): Flow<MessageChunk> = streamTextInternal(
-        providerSetting = providerSetting,
-        messages = messages,
-        params = params,
-        expectedBackgroundAttestation = null,
-        backgroundDispatchCallback = BackgroundProviderDispatchCallback.NO_OP,
-    )
+    ): Flow<StreamChunk> = flow {
+        val responseId = "litert-${System.currentTimeMillis()}"
+        val textId = "$responseId-text"
+        var textStarted = false
+        var finishReason: String? = null
+        streamTextInternal(
+            providerSetting = providerSetting,
+            messages = messages,
+            params = params,
+            expectedBackgroundAttestation = null,
+            backgroundDispatchCallback = BackgroundProviderDispatchCallback.NO_OP,
+        ).collect { chunk ->
+            chunk.choices.firstOrNull()?.let { choice ->
+                choice.delta?.parts?.forEach { part ->
+                    if (part is UIMessagePart.Text && part.text.isNotEmpty()) {
+                        if (!textStarted) {
+                            emit(StreamChunk.TextStart(id = textId))
+                            textStarted = true
+                        }
+                        emit(StreamChunk.TextDelta(id = textId, text = part.text))
+                    }
+                }
+                choice.finishReason?.let { finishReason = it }
+            }
+        }
+        if (textStarted) emit(StreamChunk.TextEnd(id = textId))
+        emit(
+            StreamChunk.Finish(
+                finishReason = finishReason ?: "stop",
+                responseId = responseId,
+                model = params.model.modelId,
+            )
+        )
+    }
 
     private fun streamTextInternal(
         providerSetting: ProviderSetting.LiteRtLocal,
