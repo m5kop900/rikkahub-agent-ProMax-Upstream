@@ -56,6 +56,8 @@ data class BalanceOption(
     val resultPath: String = "data.total_usage", // 余额获取JSON路径
 )
 
+enum class AICoreReleaseStage { STABLE, PREVIEW }
+
 @Serializable
 sealed class ProviderSetting {
     abstract val id: Uuid

@@ -89,6 +89,9 @@ import okhttp3.Response
 import okhttp3.sse.EventSource
 import okhttp3.sse.EventSourceListener
 import kotlin.time.Clock
+import me.rerere.ai.provider.providers.PartGroup
+import me.rerere.ai.provider.TextGenerationResult
+import me.rerere.ai.provider.providers.groupPartsByToolBoundary
 
 private const val TAG = "ClaudeProvider"
 private const val ANTHROPIC_VERSION = "2023-06-01"

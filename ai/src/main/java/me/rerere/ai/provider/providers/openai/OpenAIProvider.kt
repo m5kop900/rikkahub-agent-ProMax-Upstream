@@ -58,6 +58,8 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
+import me.rerere.ai.ui.MessageChunk
+import me.rerere.ai.provider.TextGenerationResult
 
 private const val TAG = "OpenAIProvider"
 

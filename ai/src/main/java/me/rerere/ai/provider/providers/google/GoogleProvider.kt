@@ -83,6 +83,16 @@ import okhttp3.sse.EventSourceListener
 import org.apache.commons.text.StringEscapeUtils
 import kotlin.time.Clock
 import kotlin.uuid.Uuid
+import me.rerere.ai.provider.ImageGenerationParams
+import me.rerere.ai.provider.providers.PartGroup
+import me.rerere.ai.ui.ServerToolMetadata
+import me.rerere.ai.ui.ServerToolProtocol
+import me.rerere.ai.ui.ServerToolStatus
+import me.rerere.ai.provider.providers.google.vertex.ServiceAccountTokenProvider
+import me.rerere.ai.ui.StreamChunk
+import me.rerere.ai.provider.TextGenerationResult
+import me.rerere.ai.ui.UIMessageChoice
+import me.rerere.ai.provider.providers.groupPartsByToolBoundary
 
 private const val TAG = "GoogleProvider"
 

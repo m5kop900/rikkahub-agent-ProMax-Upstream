@@ -83,6 +83,10 @@ import okhttp3.sse.EventSourceListener
 import okhttp3.sse.EventSources
 import java.util.concurrent.TimeUnit
 import kotlin.time.Clock
+import me.rerere.ai.ui.OpenRouterReasoningMetadata
+import me.rerere.ai.ui.StreamChunk
+import me.rerere.ai.provider.TextGenerationResult
+import me.rerere.ai.ui.UIMessageChoice
 
 private const val TAG = "ChatCompletionsAPI"
 

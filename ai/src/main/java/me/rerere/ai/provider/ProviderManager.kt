@@ -6,6 +6,10 @@ import me.rerere.ai.provider.providers.ClaudeProvider
 import me.rerere.ai.provider.providers.GoogleProvider
 import me.rerere.ai.provider.providers.OpenAIProvider
 import okhttp3.OkHttpClient
+import me.rerere.ai.provider.providers.claude.ClaudeProvider
+import me.rerere.ai.provider.providers.google.GoogleProvider
+import me.rerere.ai.util.ImageEncodeCache
+import me.rerere.ai.provider.providers.openai.OpenAIProvider
 
 /**
  * Provider管理器，负责注册和获取Provider实例
