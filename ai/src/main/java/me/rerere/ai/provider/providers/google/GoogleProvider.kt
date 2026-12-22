@@ -981,7 +981,8 @@ class GoogleProvider(private val client: OkHttpClient, context: Context? = null)
                     }
                 )
             })
-        }
+        })
+    }
 
     private fun UIMessagePart.ServerTool.toGoogleServerToolParts(): List<JsonObject> {
         val metadata = metadataAs<ServerToolMetadata>()

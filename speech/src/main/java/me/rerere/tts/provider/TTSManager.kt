@@ -28,6 +28,11 @@ class TTSManager(private val context: Context) {
     private val xaiProvider = XAITTSProvider()
     private val miMoProvider = MiMoTTSProvider()
     private val genericHttpProvider = GenericHttpTTSProvider()
+    private val elevenLabsProvider = ElevenLabsTTSProvider()
+    private val fishAudioProvider = FishAudioTTSProvider()
+    private val stepProvider = StepTTSProvider()
+    private val volcengineProvider = VolcengineTTSProvider()
+    private val deepSeekProvider = DeepSeekTTSProvider()
     private val registry = TTSProviderFactoryRegistry(
         listOf(
             TTSProviderFactory { context, setting, request ->
@@ -42,6 +47,11 @@ class TTSManager(private val context: Context) {
                     is TTSProviderSetting.XAI -> xaiProvider.generateSpeech(context, setting, request)
                     is TTSProviderSetting.MiMo -> miMoProvider.generateSpeech(context, setting, request)
                     is TTSProviderSetting.GenericHttp -> genericHttpProvider.generateSpeech(context, setting, request)
+                    is TTSProviderSetting.ElevenLabs -> elevenLabsProvider.generateSpeech(context, setting, request)
+                    is TTSProviderSetting.FishAudio -> fishAudioProvider.generateSpeech(context, setting, request)
+                    is TTSProviderSetting.Step -> stepProvider.generateSpeech(context, setting, request)
+                    is TTSProviderSetting.Volcengine -> volcengineProvider.generateSpeech(context, setting, request)
+                    is TTSProviderSetting.DeepSeek -> deepSeekProvider.generateSpeech(context, setting, request)
                 }
             },
         ),

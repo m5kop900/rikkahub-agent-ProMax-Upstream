@@ -340,12 +340,9 @@ class ResponseAPI(
             put("input", buildMessages(messages, params.model.inputModalities))
 
             // reasoning
-            if (
-                params.model.abilities.contains(ModelAbility.REASONING) &&
-                !(params.omitReasoningConfigurationWhenOff && params.reasoningLevel == ReasoningLevel.OFF)
-            ) {
-                val level = params.reasoningLevel
-                put("reasoning", buildJsonObject {
+            val reasoningModel = params.model.abilities.contains(ModelAbility.REASONING)
+            if (reasoningModel) {
+                val reasoning = buildJsonObject {
                     if (capabilities.supportsReasoningSummary) {
                         put("summary", "auto")
                     }
