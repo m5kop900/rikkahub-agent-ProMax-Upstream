@@ -71,16 +71,7 @@ class ProotShellRunner(
     private fun processBuilder(context: WorkspaceShellContext, command: List<String>): ProcessBuilder {
         context.tempDir.mkdirs()
         synchronized(patchLock) { patcher.patch(context.linuxDir) }
-        val process = ProcessBuilder(
-            buildCommand(
-                proot = proot,
-                filesDir = context.filesDir,
-                linuxDir = context.linuxDir,
-                cwd = context.prootCwd(),
-                commandText = context.command,
-                allowSharedStorage = context.allowSharedStorage,
-            ),
-        )
+        return ProcessBuilder(command)
             .directory(context.filesDir)
             .apply {
                 if (context.shellCompatibilityMode) {
@@ -154,6 +145,22 @@ class ProotShellRunner(
             .start()
     }
 
+    private fun buildCommand(
+        context: WorkspaceShellContext,
+        script: String,
+        vararg extraArgs: String,
+    ): List<String> = buildCommand(
+        proot = File(nativeLibraryDir, PROOT_EXEC),
+        filesDir = context.filesDir,
+        linuxDir = context.linuxDir,
+        cwd = context.prootCwd(),
+        commandText = context.command,
+        allowSharedStorage = context.allowSharedStorage,
+        bindMounts = context.bindMounts,
+        script = script,
+        extraArgs = extraArgs.toList(),
+    )
+
     internal fun buildCommand(
         proot: File,
         filesDir: File,
@@ -161,36 +168,23 @@ class ProotShellRunner(
         cwd: String,
         commandText: String,
         allowSharedStorage: Boolean = false,
+        bindMounts: List<WorkspaceBindMount> = emptyList(),
+        script: String = EXEC_SCRIPT,
+        extraArgs: List<String> = emptyList(),
     ): List<String> {
-        val command = mutableListOf(
-            proot.absolutePath,
-            "--root-id",
-            "--link2symlink",
-            "--kill-on-exit",
-            "-r",
-            linuxDir.absolutePath,
-            "-w",
-            cwd,
-        )
-
-        mounts.bindMounts(filesDir, allowSharedStorage).forEach { mount ->
-            command += "-b"
-            command += "${mount.source.absolutePath}:${mount.target.trimEnd('/')}"
-        }
-
-        listOf("/dev", "/proc", "/sys").forEach { path ->
-            if (File(path).exists()) {
-                command += "-b"
-                command += path
-            }
-        }
-
+        // The resolver table already contains /workspace, which prootArgs adds itself.
+        val allMounts = (mounts.bindMounts(filesDir, allowSharedStorage) + bindMounts)
+            .filter { it.target.trimEnd('/') != WORKSPACE_DIR }
+            .distinctBy { it.target.trimEnd('/') }
+        val command = mutableListOf(proot.absolutePath)
+        command += prootArgs(linuxDir, filesDir, cwd, allMounts)
+        command += ROOTFS_ENV
         command += listOf(
-            // 非交互执行约定, 抑制各类 CLI 的交互行为 (确认提示/分页器/颜色转义)
+            // Non-interactive conventions: no prompts, pagers or color escapes.
             "CI=true",
             "NO_COLOR=1",
             "PAGER=cat",
-            WorkspaceManager.rootfsShell(context.linuxDir),
+            WorkspaceManager.rootfsShell(linuxDir),
             "-l",
             "-c",
             script,

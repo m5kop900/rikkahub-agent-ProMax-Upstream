@@ -12,6 +12,8 @@ class WorkspaceMountResolver(
     private val extraBindMounts: List<WorkspaceBindMount> = emptyList(),
     private val sharedStorageBindMount: WorkspaceBindMount? = null,
 ) {
+    val globalMounts: List<WorkspaceBindMount> get() = extraBindMounts
+
     fun bindMounts(filesDir: File, allowSharedStorage: Boolean): List<WorkspaceBindMount> = buildList {
         add(WorkspaceBindMount(filesDir, WORKSPACE_TARGET))
         addAll(extraBindMounts.filter { it.source.exists() })

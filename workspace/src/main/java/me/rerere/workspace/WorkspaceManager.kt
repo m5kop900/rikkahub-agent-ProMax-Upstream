@@ -13,6 +13,7 @@ class WorkspaceManager(
     private val config: WorkspaceConfig = WorkspaceConfig(),
     private val shellRunner: WorkspaceShellRunner = HostShellRunner(),
     private val mountResolver: WorkspaceMountResolver = WorkspaceMountResolver(),
+    private val bindMounts: List<WorkspaceBindMount> = emptyList(),
 ) {
     private val fileSystem = WorkspaceFileSystem(config)
 
@@ -29,8 +30,23 @@ class WorkspaceManager(
         )
     }
 
+    fun backend(
+        root: String,
+        shellCompatibilityMode: Boolean = false,
+        extraMounts: List<WorkspaceBindMount> = emptyList(),
+    ): WorkspaceBackend = LocalWorkspaceBackend(this, root, shellCompatibilityMode, extraMounts)
+
+    private fun globalMounts(): List<WorkspaceBindMount> = mountResolver.globalMounts + bindMounts
+
     private fun mountsOf(extraMounts: List<WorkspaceBindMount>): List<WorkspaceBindMount> =
-        if (extraMounts.isEmpty()) bindMounts else bindMounts + extraMounts
+        globalMounts() + extraMounts
+
+    private fun requireMountsAvailable(extraMounts: List<WorkspaceBindMount>) {
+        val unavailable = extraMounts.filterNot { it.source.isDirectory }
+        if (unavailable.isNotEmpty()) {
+            throw WorkspaceMountUnavailableException(unavailable.map { it.target })
+        }
+    }
 
     fun ensureWorkspace(
         root: String,
@@ -82,6 +98,8 @@ class WorkspaceManager(
     fun managedProcessesDir(root: String): File = File(workspaceDir(root), MANAGED_PROCESSES_DIR)
 
     fun hasRootfs(root: String): Boolean = File(linuxDir(root), "bin/sh").isFile
+
+    fun rootfsShell(root: String): String = rootfsShell(linuxDir(root))
 
     fun deleteWorkspace(root: String): Boolean {
         val files = filesDir(root)
@@ -164,23 +182,84 @@ class WorkspaceManager(
         outputStream.use { out -> file.inputStream().use { it.copyTo(out) } }
     }
 
-    fun rootfsFileSize(root: String, path: String, allowSharedStorage: Boolean = false): Long {
-        val file = mountResolver.resolve(filesDir(root), linuxDir(root), path, allowSharedStorage)
-        require(file.exists()) { "File does not exist: $path" }
-        require(file.isFile) { "Path is not a file: $path" }
-        return file.length()
+    /**
+     * 把 Rootfs 内的绝对路径映射到宿主机上的真实文件。
+     *
+     * bind mount 的 source 本身就是 Android 侧的普通目录, 因此 /skills 这类挂载路径
+     * 可以直接用文件 IO 访问, 无需经过 PRoot; 只是 Rootfs 目录里对应位置是个空挂载点,
+     * 按 [WorkspaceStorageArea.LINUX] 解析必然落空。
+     */
+    fun resolveRootfsPath(
+        root: String,
+        path: String,
+        extraMounts: List<WorkspaceBindMount> = emptyList(),
+    ): RootfsLocation {
+        val trimmed = path.trim().trimEnd('/').ifBlank { "/" }
+        require(trimmed.startsWith("/")) { "Rootfs path must be absolute: $path" }
+
+        // 按 target 长度降序, 保证 /a/b 优先于 /a 匹配
+        mountsOf(extraMounts).sortedByDescending { it.target.trimEnd('/').length }.forEach { mount ->
+            val target = mount.target.trimEnd('/')
+            if (trimmed == target) return RootfsLocation(mount.source, "")
+            if (trimmed.startsWith("$target/")) {
+                return RootfsLocation(mount.source, trimmed.removePrefix("$target/"))
+            }
+        }
+
+        if (trimmed == ROOTFS_WORKSPACE_DIR || trimmed.startsWith("$ROOTFS_WORKSPACE_DIR/")) {
+            return RootfsLocation(
+                rootDir = filesDir(root),
+                relativePath = trimmed.removePrefix(ROOTFS_WORKSPACE_DIR).trimStart('/'),
+            )
+        }
+
+        // 内核伪文件系统: 显式拒绝, 而不是回落到一个必然读不到的物理路径
+        KERNEL_FS_MOUNTS.firstOrNull { trimmed == it || trimmed.startsWith("$it/") }?.let {
+            error("$it is a kernel filesystem and cannot be read as a file, use workspace_shell instead")
+        }
+
+        return RootfsLocation(linuxDir(root), trimmed.trimStart('/'))
+    }
+
+    fun rootfsFileSize(root: String, path: String, extraMounts: List<WorkspaceBindMount> = emptyList()): Long =
+        resolveRootfsFile(root, path, extraMounts).also { it.requireReadableFile(path) }.length()
+
+    fun rootfsFileSize(root: String, path: String, allowSharedStorage: Boolean): Long =
+        mountResolver.resolve(filesDir(root), linuxDir(root), path, allowSharedStorage)
+            .also { it.requireReadableFile(path) }
+            .length()
+
+    fun exportRootfsFile(
+        root: String,
+        path: String,
+        outputStream: OutputStream,
+        extraMounts: List<WorkspaceBindMount> = emptyList(),
+    ) {
+        val file = resolveRootfsFile(root, path, extraMounts)
+        file.requireReadableFile(path)
+        outputStream.use { out -> file.inputStream().use { it.copyTo(out) } }
     }
 
     fun exportRootfsFile(
         root: String,
         path: String,
         outputStream: OutputStream,
-        allowSharedStorage: Boolean = false,
+        allowSharedStorage: Boolean,
     ) {
         val file = mountResolver.resolve(filesDir(root), linuxDir(root), path, allowSharedStorage)
-        require(file.exists()) { "File does not exist: $path" }
-        require(file.isFile) { "Path is not a file: $path" }
+        file.requireReadableFile(path)
         outputStream.use { out -> file.inputStream().use { it.copyTo(out) } }
+    }
+
+    /** Host file behind an absolute Rootfs path; existence is not checked. */
+    fun resolveRootfsFile(root: String, path: String, extraMounts: List<WorkspaceBindMount> = emptyList()): File {
+        val location = resolveRootfsPath(root, path, extraMounts)
+        return fileSystem.resolve(location.rootDir, location.relativePath)
+    }
+
+    private fun File.requireReadableFile(path: String) {
+        require(exists()) { "File does not exist: $path" }
+        require(isFile) { "Path is not a file: $path" }
     }
 
     fun deleteFile(
@@ -214,7 +293,34 @@ class WorkspaceManager(
         timeoutMillis: Long = DEFAULT_COMMAND_TIMEOUT_MS,
         stdin: ByteArray? = null,
         allowSharedStorage: Boolean = false,
-    ): WorkspaceCommandResult {
+        shellCompatibilityMode: Boolean = false,
+        extraMounts: List<WorkspaceBindMount> = emptyList(),
+    ): WorkspaceCommandResult = shellRunner.execute(
+        shellContext(root, command, cwd, timeoutMillis, stdin, allowSharedStorage, shellCompatibilityMode, extraMounts)
+    )
+
+    fun startBackgroundCommand(
+        root: String,
+        command: String,
+        cwd: String,
+        id: String,
+        shellCompatibilityMode: Boolean = false,
+        extraMounts: List<WorkspaceBindMount> = emptyList(),
+    ): WorkspaceBackgroundCommand = shellRunner.startBackground(
+        shellContext(root, command, cwd, 0, null, false, shellCompatibilityMode, extraMounts),
+        id,
+    )
+
+    private fun shellContext(
+        root: String,
+        command: String,
+        cwd: String,
+        timeoutMillis: Long,
+        stdin: ByteArray?,
+        allowSharedStorage: Boolean,
+        shellCompatibilityMode: Boolean,
+        extraMounts: List<WorkspaceBindMount>,
+    ): WorkspaceShellContext {
         require(command.isNotBlank()) { "Command is required" }
         requireMountsAvailable(extraMounts)
         val workingDir = fileSystem.resolve(filesDir(root), cwd)
@@ -231,15 +337,16 @@ class WorkspaceManager(
             workingDir = workingDir,
             timeoutMillis = timeoutMillis,
             stdin = stdin,
+            allowSharedStorage = allowSharedStorage,
             bindMounts = mountsOf(extraMounts),
             shellCompatibilityMode = shellCompatibilityMode,
         )
     }
 
-    /** 交互式终端启动前的准备: 补齐目录, 并按当前网络刷新 Rootfs 的 DNS 等配置 */
+    /** Prepares directories and Rootfs network config before an interactive terminal starts. */
     fun prepareTerminal(root: String, nameservers: List<String>) {
         ensureWorkspace(root)
-        bindMounts.forEach { it.source.mkdirs() }
+        globalMounts().forEach { it.source.mkdirs() }
         RootfsPatcher().patch(linuxDir(root), RootfsPatchOptions(nameservers = nameservers))
     }
 
@@ -254,10 +361,8 @@ class WorkspaceManager(
                 filesDir = filesDir(root),
                 linuxDir = linuxDir(root),
                 tempDir = tempDir(root),
-                workingDir = workingDir,
-                timeoutMillis = timeoutMillis,
-                stdin = stdin,
-                allowSharedStorage = allowSharedStorage,
+                bindMounts = mountsOf(extraMounts),
+                shellCompatibilityMode = shellCompatibilityMode,
             )
         )
     }
