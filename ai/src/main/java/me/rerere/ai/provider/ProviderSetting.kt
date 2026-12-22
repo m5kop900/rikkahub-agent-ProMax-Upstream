@@ -50,21 +50,11 @@ val ProviderSetting.supportsBuiltInSearch: Boolean
     }
 
 @Serializable
-@Serializable
 data class BalanceOption(
     val enabled: Boolean = false, // 是否开启余额获取功能
     val apiPath: String = "/credits", // 余额获取API路径
     val resultPath: String = "data.total_usage", // 余额获取JSON路径
 )
-
-@Serializable
-enum class ClaudePromptCacheTtl(val apiValue: String?) {
-    @SerialName("5m")
-    FIVE_MINUTES(null),
-
-    @SerialName("1h")
-    ONE_HOUR("1h")
-}
 
 @Serializable
 sealed class ProviderSetting {
@@ -360,6 +350,46 @@ sealed class ProviderSetting {
         override val balanceOption: BalanceOption = BalanceOption(),
         @Transient override val builtIn: Boolean = true,
         @Transient override val description: @Composable (() -> Unit) = {},
+        @Transient override val shortDescription: @Composable (() -> Unit) = {},
+        // Defaults to PREVIEW because the STABLE feature ID is missing on most current
+        // AICore beta channels — PREVIEW is what actually resolves to a working model on
+        // Pixel 8/9/10 today. Users can flip back to STABLE once Google promotes it.
+        var releaseStage: AICoreReleaseStage = AICoreReleaseStage.PREVIEW,
+    ) : ProviderSetting() {
+        override fun addModel(model: Model): ProviderSetting = this // synthetic models, no add
+        override fun editModel(model: Model): ProviderSetting {
+            return copy(models = models.map { if (it.id == model.id) model else it })
+        }
+
+        override fun delModel(model: Model): ProviderSetting = this // synthetic models, no delete
+
+        override fun moveMove(from: Int, to: Int): ProviderSetting {
+            return copy(models = models.toMutableList().apply {
+                val m = removeAt(from)
+                add(to, m)
+            })
+        }
+
+        override fun copyProvider(
+            id: Uuid,
+            enabled: Boolean,
+            name: String,
+            models: List<Model>,
+            builtIn: Boolean,
+            description: @Composable (() -> Unit),
+            shortDescription: @Composable (() -> Unit),
+        ): ProviderSetting {
+            return this.copy(
+                id = id,
+                enabled = enabled,
+                name = name,
+                models = models,
+                builtIn = builtIn,
+                description = description,
+                shortDescription = shortDescription,
+            )
+        }
+    }
 
     @Serializable
     @SerialName("local_litert")
@@ -371,6 +401,29 @@ sealed class ProviderSetting {
         override val balanceOption: BalanceOption = BalanceOption(),
         @Transient override val builtIn: Boolean = true,
         @Transient override val description: @Composable (() -> Unit) = {},
+        @Transient override val shortDescription: @Composable (() -> Unit) = {},
+    ) : ProviderSetting() {
+        override fun addModel(model: Model): ProviderSetting = copy(models = models + model)
+        override fun editModel(model: Model): ProviderSetting =
+            copy(models = models.map { if (it.id == model.id) model else it })
+        override fun delModel(model: Model): ProviderSetting =
+            copy(models = models.filter { it.id != model.id })
+        override fun moveMove(from: Int, to: Int): ProviderSetting =
+            copy(models = models.toMutableList().apply { add(to, removeAt(from)) })
+        override fun copyProvider(
+            id: Uuid,
+            enabled: Boolean,
+            name: String,
+            models: List<Model>,
+            builtIn: Boolean,
+            description: @Composable (() -> Unit),
+            shortDescription: @Composable (() -> Unit),
+        ): ProviderSetting = copy(
+            id = id, enabled = enabled, name = name, models = models,
+            builtIn = builtIn, description = description, shortDescription = shortDescription,
+            balanceOption = balanceOption,
+        )
+    }
 
     @Serializable
     @SerialName("codex")
@@ -382,6 +435,43 @@ sealed class ProviderSetting {
         override val balanceOption: BalanceOption = BalanceOption(),
         @Transient override val builtIn: Boolean = true,
         @Transient override val description: @Composable (() -> Unit) = {},
+        @Transient override val shortDescription: @Composable (() -> Unit) = {},
+    ) : ProviderSetting() {
+        override fun addModel(model: Model): ProviderSetting = copy(models = models + model)
+
+        override fun editModel(model: Model): ProviderSetting =
+            copy(models = models.map { if (it.id == model.id) model.copy() else it })
+
+        override fun delModel(model: Model): ProviderSetting =
+            copy(models = models.filter { it.id != model.id })
+
+        override fun moveMove(from: Int, to: Int): ProviderSetting {
+            return copy(models = models.toMutableList().apply {
+                val model = removeAt(from)
+                add(to, model)
+            })
+        }
+
+        override fun copyProvider(
+            id: Uuid,
+            enabled: Boolean,
+            name: String,
+            models: List<Model>,
+            builtIn: Boolean,
+            description: @Composable (() -> Unit),
+            shortDescription: @Composable (() -> Unit),
+        ): ProviderSetting {
+            return copy(
+                id = id,
+                enabled = enabled,
+                name = name,
+                models = models,
+                builtIn = builtIn,
+                description = description,
+                shortDescription = shortDescription,
+            )
+        }
+    }
 }
 
 val AICORE_PROVIDER_ID: Uuid = Uuid.parse("a1c0a1c0-1234-4111-a000-000000000001")
