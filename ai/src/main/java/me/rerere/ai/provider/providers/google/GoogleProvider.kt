@@ -93,6 +93,8 @@ import me.rerere.ai.ui.StreamChunk
 import me.rerere.ai.provider.TextGenerationResult
 import me.rerere.ai.ui.UIMessageChoice
 import me.rerere.ai.provider.providers.groupPartsByToolBoundary
+import me.rerere.ai.provider.runQuotaQuery
+import me.rerere.ai.util.toHeaders
 
 private const val TAG = "GoogleProvider"
 

@@ -60,6 +60,8 @@ import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 import me.rerere.ai.ui.MessageChunk
 import me.rerere.ai.provider.TextGenerationResult
+import me.rerere.ai.provider.runQuotaQuery
+import me.rerere.ai.util.toHeaders
 
 private const val TAG = "OpenAIProvider"
 

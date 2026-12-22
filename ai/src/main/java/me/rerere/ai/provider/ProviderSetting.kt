@@ -75,14 +75,14 @@ sealed class ProviderSetting {
         @Composable()
         () -> Unit
 
-    fun addModel(model: Model): ProviderSetting = copyProvider(models = models + model)
+    open fun addModel(model: Model): ProviderSetting = copyProvider(models = models + model)
 
-    fun editModel(model: Model): ProviderSetting =
+    open fun editModel(model: Model): ProviderSetting =
         copyProvider(models = models.map { if (it.id == model.id) model.copy() else it })
 
-    fun delModel(model: Model): ProviderSetting = copyProvider(models = models.filter { it.id != model.id })
+    open fun delModel(model: Model): ProviderSetting = copyProvider(models = models.filter { it.id != model.id })
 
-    fun moveMove(from: Int, to: Int): ProviderSetting =
+    open fun moveMove(from: Int, to: Int): ProviderSetting =
         copyProvider(models = models.toMutableList().apply { add(to, removeAt(from)) })
 
     abstract fun copyProvider(
@@ -349,6 +349,7 @@ sealed class ProviderSetting {
         override var enabled: Boolean = true,
         override var name: String = "AICore (on-device)",
         override var models: List<Model> = AICORE_DEFAULT_MODELS,
+        override val customHeaders: List<CustomHeader> = emptyList(),
         override val balanceOption: BalanceOption = BalanceOption(),
         @Transient override val builtIn: Boolean = true,
         @Transient override val description: @Composable (() -> Unit) = {},
@@ -377,6 +378,7 @@ sealed class ProviderSetting {
             enabled: Boolean,
             name: String,
             models: List<Model>,
+            customHeaders: List<CustomHeader>,
             builtIn: Boolean,
             description: @Composable (() -> Unit),
             shortDescription: @Composable (() -> Unit),
@@ -386,6 +388,7 @@ sealed class ProviderSetting {
                 enabled = enabled,
                 name = name,
                 models = models,
+                customHeaders = customHeaders,
                 builtIn = builtIn,
                 description = description,
                 shortDescription = shortDescription,
@@ -400,6 +403,7 @@ sealed class ProviderSetting {
         override var enabled: Boolean = false,
         override var name: String = "Local · LiteRT",
         override var models: List<Model> = emptyList(),
+        override val customHeaders: List<CustomHeader> = emptyList(),
         override val balanceOption: BalanceOption = BalanceOption(),
         @Transient override val builtIn: Boolean = true,
         @Transient override val description: @Composable (() -> Unit) = {},
@@ -417,11 +421,12 @@ sealed class ProviderSetting {
             enabled: Boolean,
             name: String,
             models: List<Model>,
+            customHeaders: List<CustomHeader>,
             builtIn: Boolean,
             description: @Composable (() -> Unit),
             shortDescription: @Composable (() -> Unit),
         ): ProviderSetting = copy(
-            id = id, enabled = enabled, name = name, models = models,
+            id = id, enabled = enabled, name = name, models = models, customHeaders = customHeaders,
             builtIn = builtIn, description = description, shortDescription = shortDescription,
             balanceOption = balanceOption,
         )
@@ -434,6 +439,7 @@ sealed class ProviderSetting {
         override var enabled: Boolean = false,
         override var name: String = "Codex",
         override var models: List<Model> = emptyList(),
+        override val customHeaders: List<CustomHeader> = emptyList(),
         override val balanceOption: BalanceOption = BalanceOption(),
         @Transient override val builtIn: Boolean = true,
         @Transient override val description: @Composable (() -> Unit) = {},
@@ -459,6 +465,7 @@ sealed class ProviderSetting {
             enabled: Boolean,
             name: String,
             models: List<Model>,
+            customHeaders: List<CustomHeader>,
             builtIn: Boolean,
             description: @Composable (() -> Unit),
             shortDescription: @Composable (() -> Unit),
@@ -468,6 +475,7 @@ sealed class ProviderSetting {
                 enabled = enabled,
                 name = name,
                 models = models,
+                customHeaders = customHeaders,
                 builtIn = builtIn,
                 description = description,
                 shortDescription = shortDescription,

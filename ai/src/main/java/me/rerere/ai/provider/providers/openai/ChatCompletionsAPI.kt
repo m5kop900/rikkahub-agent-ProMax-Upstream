@@ -87,6 +87,7 @@ import me.rerere.ai.ui.OpenRouterReasoningMetadata
 import me.rerere.ai.ui.StreamChunk
 import me.rerere.ai.provider.TextGenerationResult
 import me.rerere.ai.ui.UIMessageChoice
+import me.rerere.ai.util.toHeaders
 
 private const val TAG = "ChatCompletionsAPI"
 

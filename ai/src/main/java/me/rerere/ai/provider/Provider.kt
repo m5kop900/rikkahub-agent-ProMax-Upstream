@@ -1,9 +1,7 @@
 package me.rerere.ai.provider
 
-import java.security.MessageDigest
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.Transient
 import kotlinx.serialization.json.JsonElement
 import me.rerere.ai.core.ReasoningLevel
 import me.rerere.ai.core.Tool
@@ -13,6 +11,8 @@ import me.rerere.ai.ui.ImageGenerationItem
 import me.rerere.ai.ui.StreamChunk
 import me.rerere.ai.ui.UIMessage
 import kotlin.uuid.Uuid
+import java.security.MessageDigest
+import kotlinx.serialization.Transient
 import me.rerere.ai.ui.MessageChunk
 
 // 提供商实现
@@ -20,20 +20,8 @@ import me.rerere.ai.ui.MessageChunk
 interface Provider<T : ProviderSetting> {
     suspend fun listModels(providerSetting: T): List<Model>
 
-    /**
-     * Returns a provider-owned hard capability only when it is locally/versionedly trusted.
-     * Remote catalog metadata must remain in [Model.contextLength] and must not be promoted by
-     * the default implementation. Providers whose capability depends on local runtime settings
-     * may resolve it at request time.
-     */
-    suspend fun resolveTrustedContextWindowTokens(
-        providerSetting: T,
-        model: Model,
-    ): Int? = model.trustedContextWindowTokens?.takeIf { it > 0 }
-
-    suspend fun getBalance(providerSetting: T): String {
-        return "TODO"
-    }
+    /** 查询额度，见 [ProviderQuota]。不支持或没有开启时返回 null */
+    suspend fun getQuota(providerSetting: T): ProviderQuota? = null
 
     suspend fun generateText(
         providerSetting: T,
@@ -506,6 +494,7 @@ data class TextGenerationParams(
     val providerCacheIdentity: ProviderCacheIdentity? = null,
     val customHeaders: List<CustomHeader> = emptyList(),
     val customBody: List<CustomBody> = emptyList(),
+    val sessionId: String? = Uuid.random().toString(),
 ) {
     init {
         require(
@@ -524,6 +513,7 @@ data class ImageGenerationParams(
     val model: Model,
     val prompt: String,
     val numOfImages: Int = 1,
+    val aspectRatio: ImageAspectRatio = ImageAspectRatio.SQUARE,
     val size: String = ImageGenSize.AUTO.value,
     val partialImages: Int = 2,
     val customHeaders: List<CustomHeader> = emptyList(),
