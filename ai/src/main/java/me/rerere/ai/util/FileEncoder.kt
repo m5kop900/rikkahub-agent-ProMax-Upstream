@@ -8,6 +8,8 @@ import android.graphics.Matrix
 import android.net.Uri
 import android.util.Base64
 import android.util.Base64OutputStream
+import kotlin.math.max
+import kotlin.math.sqrt
 import androidx.core.net.toUri
 import me.rerere.ai.ui.UIMessagePart
 import java.io.ByteArrayOutputStream

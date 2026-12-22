@@ -20,6 +20,18 @@ class WorkspaceManager(
         baseDir.mkdirs()
     }
 
+    fun layout(extraMounts: List<WorkspaceBindMount> = emptyList()): WorkspaceLayout {
+        val (writable, approval) = mountsOf(extraMounts).partition { it.writable }
+        return WorkspaceLayout(
+            workspaceDir = ROOTFS_WORKSPACE_DIR,
+            writableRoots = listOf(ROOTFS_WORKSPACE_DIR, "/tmp") + writable.map { it.target.trimEnd('/') },
+            approvalRoots = approval.map { it.target.trimEnd('/') },
+        )
+    }
+
+    private fun mountsOf(extraMounts: List<WorkspaceBindMount>): List<WorkspaceBindMount> =
+        if (extraMounts.isEmpty()) bindMounts else bindMounts + extraMounts
+
     fun ensureWorkspace(
         root: String,
         storageMode: WorkspaceStorageMode = storageMode(root),

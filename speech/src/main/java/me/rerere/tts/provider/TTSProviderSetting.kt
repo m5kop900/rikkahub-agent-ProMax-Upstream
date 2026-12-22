@@ -229,10 +229,29 @@ sealed class TTSProviderSetting {
         override fun copyProvider(id: Uuid, name: String): TTSProviderSetting = copy(id = id, name = name)
     }
 
+    /**
+     * DeepSeek speech synthesis. Uses the whole-clip [POST {baseUrl}/v1/tools/tts] endpoint, not the OpenAI-compatible format.
+     * Requests PCM (24kHz / 16bit / mono); the player adds the WAV header. Speed is not adjustable; language is auto-detected.
+     */
+    @Serializable
+    @SerialName("deepseek")
+    data class DeepSeek(
+        override val id: Uuid = Uuid.random(),
+        override val name: String = "DeepSeek TTS",
+        val apiKey: String = "",
+        val baseUrl: String = "https://api.deepseek.com",
+        // stella (female, default) | tide (male)
+        val voiceId: String = "stella",
+    ) : TTSProviderSetting() {
+        override fun copyProvider(id: Uuid, name: String): TTSProviderSetting =
+            copy(id = id, name = name)
+    }
+
     companion object {
         val Types by lazy {
             listOf(
                 OpenAI::class,
+                DeepSeek::class,
                 Gemini::class,
                 SystemTTS::class,
                 MiniMax::class,

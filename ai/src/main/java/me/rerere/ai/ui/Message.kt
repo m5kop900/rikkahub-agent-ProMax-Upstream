@@ -326,17 +326,52 @@ fun List<UIMessagePart>.isEmptyUIMessage(): Boolean {
  */
 private const val CONTEXT_KEEP_RATIO = 0.5f
 
-    // Move the boundary in large deterministic strides instead of sliding it by one message on
-    // every turn. For limit=40 the first overflow keeps roughly 20 messages, then the same prefix
-    // remains cacheable for the next ~20 appended messages.
-    val retainedFloor = (size / 2).coerceAtLeast(1)
-    val stride = (size - retainedFloor).coerceAtLeast(1)
-    val overflow = this.size - size
-    val steps = (overflow + stride - 1) / stride
-    val startIndex = (steps * stride).coerceAtMost(lastIndex)
-    return subList(alignContextStart(startIndex), this.size)
+/**
+ * 截取实际发送给模型的上下文
+ *
+ * 先丢弃最后一个压缩检查点之前的消息(它们只保留给用户查看), 再按 [limit] 限制条数。
+ * 检查点本身是被压缩历史的唯一来源, 始终保留, 条数限制只作用于它之后的消息。
+ *
+ * @param limit 触发截断的消息条数上限, 小于等于 0 表示不限制
+ */
+fun List<UIMessage>.limitContext(limit: Int): List<UIMessage> {
+    val checkpointIndex = indexOfLast { it.isContextCheckpoint }
+    if (checkpointIndex < 0) return limitMessageCount(limit)
+    return listOf(this[checkpointIndex]) + subList(checkpointIndex + 1, size).limitMessageCount(limit)
 }
 
+/**
+ * 按阶梯式(滞回)策略限制上下文消息数量
+ *
+ * 与每轮平移一条的滑动窗口不同, 截断点只在消息数越过 [limit] 时才前进一大步,
+ * 在此之后的连续多轮里保持不动, 使请求前缀保持稳定, 从而命中提示词缓存。
+ * 截断点仅由消息条数推导, 不需要额外持久化状态, 且对追加消息天然稳定。
+ *
+ * 保留的条数始终落在 `[limit * CONTEXT_KEEP_RATIO, limit)` 区间内。
+ *
+ * @param limit 触发截断的消息条数上限, 小于等于 0 表示不限制
+ */
+private fun List<UIMessage>.limitMessageCount(limit: Int): List<UIMessage> {
+    if (limit <= 0 || this.size <= limit) return this
+
+    // 截断后回落到的目标条数, 以及两次截断之间截断点前进的步幅
+    // limit 为 1 时无法构造滞回(步幅至少为 1), 此时退化为逐条平移的滑动窗口
+    val target = (limit * CONTEXT_KEEP_RATIO).roundToInt().coerceIn(1, limit)
+    val stride = (limit - target).coerceAtLeast(1)
+
+    // 每越过一级台阶, 截断点前进 stride 条; 台阶之内截断点不动
+    // 上界兜底保证至少保留一条消息, 正常路径(limit >= 2)不会触发
+    val startIndex = (((this.size - limit) / stride + 1) * stride).coerceAtMost(this.size - 1)
+
+    return this.subList(alignContextStart(startIndex), this.size)
+}
+
+/**
+ * 将截断起点回退到安全边界, 避免把 tool call 与其结果拆散, 或让上下文从半截的工具调用开始
+ *
+ * 只会向前(下标减小)调整, 因此不会破坏 [limitMessageCount] 保留条数的下界。
+ * 调整只依赖 `[0, startIndex]` 区间内的消息, 这部分在追加新消息时不会变化, 结果因此保持稳定。
+ */
 private fun List<UIMessage>.alignContextStart(startIndex: Int): Int {
     var adjustedStartIndex = startIndex
 
@@ -376,39 +411,9 @@ private fun List<UIMessage>.alignContextStart(startIndex: Int): Int {
         }
     }
 
-    // A context window starts at a complete user turn. This also keeps any assistant/tool
-    // messages belonging to that turn together instead of exposing an orphaned response.
-    if (this[adjustedStartIndex].role != MessageRole.USER) {
-        adjustedStartIndex = (adjustedStartIndex - 1 downTo 0)
-            .firstOrNull { this[it].role == MessageRole.USER }
-            ?: 0
-    }
-
     return adjustedStartIndex
 }
 
-@Serializable
-sealed class ToolApprovalState {
-    @Serializable
-    @SerialName("auto")
-    data object Auto : ToolApprovalState()
-
-    @Serializable
-    @SerialName("pending")
-    data object Pending : ToolApprovalState()
-
-    @Serializable
-    @SerialName("approved")
-    data object Approved : ToolApprovalState()
-
-    @Serializable
-    @SerialName("denied")
-    data class Denied(val reason: String = "") : ToolApprovalState()
-
-    @Serializable
-    @SerialName("answered")
-    data class Answered(val answer: String) : ToolApprovalState()
-}
 
 fun ToolApprovalState.canResumeToolExecution(): Boolean {
     return when (this) {
@@ -421,155 +426,6 @@ fun ToolApprovalState.canResumeToolExecution(): Boolean {
     }
 }
 
-@Serializable
-sealed class UIMessagePart {
-    abstract val metadata: JsonObject?
-
-    @Serializable
-    @SerialName("text")
-    data class Text(
-        val text: String,
-        override var metadata: JsonObject? = null
-    ) : UIMessagePart()
-
-    @Serializable
-    @SerialName("image")
-    data class Image(
-        val url: String,
-        override var metadata: JsonObject? = null
-    ) : UIMessagePart()
-
-    @Serializable
-    @SerialName("video")
-    data class Video(
-        val url: String,
-        override var metadata: JsonObject? = null
-    ) : UIMessagePart()
-
-    @Serializable
-    @SerialName("audio")
-    data class Audio(
-        val url: String,
-        override var metadata: JsonObject? = null
-    ) : UIMessagePart()
-
-    @Serializable
-    @SerialName("document")
-    data class Document(
-        val url: String,
-        val fileName: String,
-        val mime: String = "text/*",
-        override var metadata: JsonObject? = null
-    ) : UIMessagePart()
-
-    @Serializable
-    @SerialName("reasoning")
-    data class Reasoning(
-        val reasoning: String,
-        val createdAt: Instant = Clock.System.now(),
-        val finishedAt: Instant? = Clock.System.now(),
-        val source: ReasoningSource = ReasoningSource.PROVIDER_NATIVE,
-        val malformed: Boolean = false,
-        override var metadata: JsonObject? = null
-    ) : UIMessagePart()
-
-    @Deprecated("Deprecated")
-    @Serializable
-    @SerialName("search")
-    data object Search : UIMessagePart() {
-        override var metadata: JsonObject? = null
-    }
-
-    @Deprecated("Use UIMessagePart.Tool instead")
-    @Serializable
-    @SerialName("tool_call")
-    data class ToolCall(
-        val toolCallId: String,
-        val toolName: String,
-        val arguments: String,
-        val approvalState: ToolApprovalState = ToolApprovalState.Auto,
-        override var metadata: JsonObject? = null
-    ) : UIMessagePart() {
-        @Suppress("DEPRECATION")  // self-reference inside a deprecated class is unavoidable
-        fun merge(other: ToolCall): ToolCall {
-            return ToolCall(
-                toolCallId = toolCallId,
-                toolName = toolName + other.toolName,
-                arguments = arguments + other.arguments,
-                approvalState = approvalState,
-                metadata = if (other.metadata != null) other.metadata else metadata,
-            )
-        }
-    }
-
-    @Deprecated("Use UIMessagePart.Tool instead")
-    @Serializable
-    @SerialName("tool_result")
-    data class ToolResult(
-        val toolCallId: String,
-        val toolName: String,
-        val content: JsonElement,
-        val arguments: JsonElement,
-        override var metadata: JsonObject? = null
-    ) : UIMessagePart()
-
-    @Serializable
-    @SerialName("tool")
-    data class Tool(
-        val toolCallId: String,
-        val toolName: String,
-        val input: String,
-        val output: List<UIMessagePart> = emptyList(),
-        val approvalState: ToolApprovalState = ToolApprovalState.Auto,
-        /**
-         * Unix-millisecond timestamp set by [GenerationHandler] right before it actually
-         * starts running the tool's `execute` body. Persisted before execution begins so
-         * that on a process kill mid-execute, the post-restart replay can detect that a
-         * previous attempt started but didn't complete (output is empty + this is set)
-         * and refuse to silently re-run the tool — re-running could double-charge a
-         * remote, double-send a message, or duplicate any other side effect. Null means
-         * "never started" (Approved-but-not-yet-tried).
-         */
-        val executionStartedAt: Long? = null,
-        override var metadata: JsonObject? = null
-    ) : UIMessagePart() {
-        /** Whether the tool has been executed (has output) */
-        val isExecuted: Boolean get() = output.isNotEmpty()
-
-        /** Whether the tool is pending user approval */
-        val isPending: Boolean get() = approvalState is ToolApprovalState.Pending
-
-        /** Whether generation can resume and handle this tool immediately */
-        val canResumeExecution: Boolean get() = !isExecuted && approvalState.canResumeToolExecution()
-
-        /**
-         * True iff a previous execution attempt was interrupted: approvalState is Approved,
-         * output is empty, and executionStartedAt is set. The resume path uses this to
-         * synthesise a "we don't know whether the side effect happened" Denied envelope
-         * instead of re-running.
-         */
-        val isInterruptedAttempt: Boolean
-            get() = approvalState is ToolApprovalState.Approved &&
-                output.isEmpty() && executionStartedAt != null
-
-        /** Parse input string as JsonElement */
-        fun inputAsJson(): JsonElement = runCatching {
-            json.parseToJsonElement(input.ifBlank { "{}" })
-        }.getOrElse { JsonObject(emptyMap()) }
-
-        fun merge(other: Tool): Tool {
-            return Tool(
-                toolCallId = toolCallId,
-                toolName = toolName + other.toolName,
-                input = input + other.input,
-                output = output + other.output,
-                approvalState = approvalState,
-                executionStartedAt = executionStartedAt ?: other.executionStartedAt,
-                metadata = if (other.metadata != null) other.metadata else metadata,
-            )
-        }
-    }
-}
 
 /**
  * Sort message parts by type priority:
@@ -881,68 +737,6 @@ fun <T> List<T>.migrateToolNodes(
     return result
 }
 
-@Serializable
-sealed class UIMessageAnnotation {
-    @Serializable
-    @SerialName("url_citation")
-    data class UrlCitation(
-        val title: String,
-        val url: String
-    ) : UIMessageAnnotation()
-
-    @Serializable
-    @SerialName("steering")
-    data class Steering(
-        val commandId: String,
-        val persistent: Boolean,
-    ) : UIMessageAnnotation()
-
-    /** Audit identity for a user message submitted by a privileged conversation. */
-    @Serializable
-    @SerialName("second_user")
-    data class SecondUser(
-        val sourceAssistantId: Uuid,
-        val sourceConversationId: Uuid,
-        val displayName: String,
-    ) : UIMessageAnnotation()
-
-    /**
-     * Marks provider-visible history produced by the explicit manual-compression command.
-     * The marker is internal and is not rendered in chat; it keeps the resulting summary and
-     * retained tail as one stable prefix instead of applying a per-turn sliding message window.
-     */
-    @Serializable
-    @SerialName("manual_compression_summary")
-    data class ManualCompressionSummary(
-        val batchIndex: Int,
-        val batchCount: Int,
-    ) : UIMessageAnnotation()
-
-    /** Internal correlation marker for a QuickCapture user message and its generated answer. */
-    @Serializable
-    @SerialName("quick_capture")
-    data class QuickCapture(
-        val commandId: String,
-        val captureSessionId: String,
-    ) : UIMessageAnnotation()
-
-    /** Internal correlation marker for a pet handoff and the answer generated for it. */
-    @Serializable
-    @SerialName("pet_handoff")
-    data class PetHandoff(
-        val commandId: String,
-        val requestId: String,
-    ) : UIMessageAnnotation()
-
-    @Serializable
-    @SerialName("final_answer_recovery")
-    data class FinalAnswerRecovery(
-        val commandId: String,
-        val reason: String,
-        val status: FinalAnswerRecoveryStatus,
-        val attempt: Int = 1,
-    ) : UIMessageAnnotation()
-}
 
 @Serializable
 data class MessageChunk(

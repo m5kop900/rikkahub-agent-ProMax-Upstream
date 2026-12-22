@@ -141,3 +141,20 @@ private fun TokenUsage.asLatestProviderCall(): TokenUsage = copy(
 
 private fun tokenSum(left: Int, right: Int): Int =
     (left.toLong() + right.toLong()).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+
+/**
+ * Accumulate usage across multiple requests. Each request is billed with its full context,
+ * so prompt tokens are added directly. Cost is summed when any side reports it.
+ */
+fun TokenUsage?.sum(other: TokenUsage?): TokenUsage? {
+    if (this == null) return other
+    if (other == null) return this
+    val mergedCost = if (cost == null && other.cost == null) null else (cost ?: 0.0) + (other.cost ?: 0.0)
+    return TokenUsage(
+        promptTokens = promptTokens + other.promptTokens,
+        completionTokens = completionTokens + other.completionTokens,
+        cachedTokens = cachedTokens + other.cachedTokens,
+        totalTokens = totalTokens + other.totalTokens,
+        cost = mergedCost,
+    )
+}
